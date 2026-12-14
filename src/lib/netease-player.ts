@@ -1,42 +1,17 @@
+import { formatDuration, parseNeteaseMusicSource, type NeteaseSource } from './netease';
 import {
-  formatDuration,
-  parseNeteaseLyrics,
-  parseNeteaseMusicSource,
-  type LyricLine,
-  type NeteaseSource,
-} from './netease';
-
-interface ApiArtist {
-  name?: string;
-}
-
-interface ApiSong {
-  id?: number | string;
-  name?: string;
-  ar?: ApiArtist[];
-  artists?: ApiArtist[];
-  al?: { picUrl?: string };
-  album?: { picUrl?: string };
-}
-
-interface ApiPlaylist {
-  name?: string;
-  coverImgUrl?: string;
-  tracks?: ApiSong[];
-}
-
-interface Track {
-  id: string;
-  name: string;
-  artist: string;
-  cover: string;
-}
-
-interface Collection {
-  name: string;
-  cover: string;
-  tracks: Track[];
-}
+  createUrlCache,
+  loadCollectionCached,
+  readCollectionCache,
+  sizedCover,
+  sourceKey,
+  type Collection,
+  type Track,
+} from './music/api';
+import { readBoolean, writeBoolean, readNumber, writeNumber } from './music/storage';
+import { createLyrics } from './music/lyrics';
+import { renderTrackList } from './music/track-list';
+import { createSelection, nextTrack } from './music/playback';
 
 interface QueueState {
   collection: Collection;
@@ -47,190 +22,9 @@ interface QueueState {
   history: number[];
 }
 
-interface CacheRecord<T> {
-  savedAt: number;
-  value: T;
-}
-
-const COLLECTION_CACHE_PREFIX = 'site-music:collection:v1:';
-const LYRICS_CACHE_PREFIX = 'site-music:lyrics:v1:';
 const SHUFFLE_KEY = 'site-music:shuffle';
 const VOLUME_KEY = 'site-music:volume';
 const MUTED_KEY = 'site-music:muted';
-const COLLECTION_TTL = 24 * 60 * 60 * 1000;
-const LYRICS_TTL = 7 * 24 * 60 * 60 * 1000;
-
-const joinUrl = (base: string, path: string) => `${base.replace(/\/+$/, '')}${path}`;
-
-// HTTPS 站点上把 http 资源升级，本地 http 预览则保持原协议
-const secureUrl = (value: string) =>
-  window.location.protocol === 'https:' ? value.replace(/^http:/, 'https:') : value;
-
-const sizedCover = (url: string, size: number): string => {
-  if (!url) return '';
-  const secure = secureUrl(url);
-  return `${secure}${secure.includes('?') ? '&' : '?'}param=${size}y${size}`;
-};
-
-const sourceKey = (source: NeteaseSource) => `${source.type}:${source.id}`;
-
-const readStorage = <T>(key: string, ttl: number): T | null => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-
-    const record = JSON.parse(raw) as CacheRecord<T>;
-    if (!record || typeof record.savedAt !== 'number' || Date.now() - record.savedAt > ttl) {
-      localStorage.removeItem(key);
-      return null;
-    }
-    return record.value;
-  } catch {
-    return null;
-  }
-};
-
-const writeStorage = (key: string, value: unknown) => {
-  try {
-    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value }));
-  } catch {
-    // 存储被禁用或超出配额时忽略
-  }
-};
-
-const readBoolean = (key: string, fallback: boolean): boolean => {
-  try {
-    const value = localStorage.getItem(key);
-    if (value === '1') return true;
-    if (value === '0') return false;
-  } catch {
-    // 忽略
-  }
-  return fallback;
-};
-
-const writeBoolean = (key: string, value: boolean) => {
-  try {
-    localStorage.setItem(key, value ? '1' : '0');
-  } catch {
-    // 忽略
-  }
-};
-
-const readNumber = (key: string, fallback: number): number => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return fallback;
-    const value = Number(raw);
-    if (Number.isFinite(value)) return value;
-  } catch {
-    // 忽略
-  }
-  return fallback;
-};
-
-const writeNumber = (key: string, value: number) => {
-  try {
-    localStorage.setItem(key, String(value));
-  } catch {
-    // 忽略
-  }
-};
-
-const fetchJson = async <T>(url: string): Promise<T | null> => {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-};
-
-const mapTrack = (song: ApiSong): Track => {
-  const artists = song.ar ?? song.artists ?? [];
-  return {
-    id: song.id === undefined || song.id === null ? '' : String(song.id),
-    name: song.name?.trim() || '未知曲目',
-    artist: artists
-      .map((artist) => artist.name?.trim())
-      .filter((name): name is string => Boolean(name))
-      .join(' / '),
-    cover: song.al?.picUrl ?? song.album?.picUrl ?? '',
-  };
-};
-
-const isCollection = (value: unknown): value is Collection => {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Collection;
-  return (
-    typeof candidate.name === 'string' &&
-    typeof candidate.cover === 'string' &&
-    Array.isArray(candidate.tracks) &&
-    candidate.tracks.every(
-      (track) =>
-        track &&
-        typeof track === 'object' &&
-        typeof track.id === 'string' &&
-        typeof track.name === 'string',
-    )
-  );
-};
-
-const loadCollection = async (apiBase: string, source: NeteaseSource): Promise<Collection> => {
-  if (source.type === 'song') {
-    const payload = await fetchJson<{ songs?: ApiSong[] }>(
-      joinUrl(apiBase, `/song/detail?ids=${source.id}`),
-    );
-    const song = payload?.songs?.[0];
-    if (!song) throw new Error('song');
-
-    const track = mapTrack(song);
-    if (!track.id) throw new Error('empty');
-    return { name: track.name, cover: track.cover, tracks: [track] };
-  }
-
-  const detail = await fetchJson<{ playlist?: ApiPlaylist }>(
-    joinUrl(apiBase, `/playlist/detail?id=${source.id}`),
-  );
-  const playlist = detail?.playlist;
-  if (!playlist) throw new Error('playlist');
-
-  let songs = Array.isArray(playlist.tracks) ? playlist.tracks : [];
-  const full = await fetchJson<{ songs?: ApiSong[] }>(
-    joinUrl(apiBase, `/playlist/track/all?id=${source.id}&limit=500&offset=0`),
-  );
-  if (full && Array.isArray(full.songs) && full.songs.length > 0) songs = full.songs;
-
-  const tracks = songs.map(mapTrack).filter((track) => track.id);
-  if (tracks.length === 0) throw new Error('empty');
-
-  return {
-    name: playlist.name?.trim() || '歌单',
-    cover: playlist.coverImgUrl ?? tracks[0]?.cover ?? '',
-    tracks,
-  };
-};
-
-const readCollectionCache = (source: NeteaseSource): Collection | null => {
-  const cached = readStorage<Collection>(
-    `${COLLECTION_CACHE_PREFIX}${sourceKey(source)}`,
-    COLLECTION_TTL,
-  );
-  return isCollection(cached) ? cached : null;
-};
-
-const loadCollectionCached = async (
-  apiBase: string,
-  source: NeteaseSource,
-): Promise<Collection> => {
-  const cached = readCollectionCache(source);
-  if (cached) return cached;
-
-  const value = await loadCollection(apiBase, source);
-  writeStorage(`${COLLECTION_CACHE_PREFIX}${sourceKey(source)}`, value);
-  return value;
-};
 
 const setupPlayer = (root: HTMLElement) => {
   const apiBase = (root.dataset.apiBase ?? '').replace(/\/+$/, '');
@@ -290,14 +84,18 @@ const setupPlayer = (root: HTMLElement) => {
   let history: number[] = [];
   let collectionPromise: Promise<Collection | null> | null = null;
   let switchToken = 0;
-  let playToken = 0;
-  let lyricsToken = 0;
-  let lyricsTrackId = '';
-  let lyricsRequestTrack = '';
-  let lyrics: LyricLine[] = [];
-  let lyricsLoaded = false;
+  const selection = createSelection();
   let currentView: 'list' | 'lyrics' = 'list';
-  let activeLyricIndex = -1;
+  const {
+    loadLyrics,
+    syncLyrics,
+    reset: resetLyrics,
+  } = createLyrics(
+    lyricsBox,
+    apiBase,
+    audio,
+    () => currentView === 'lyrics' && root.dataset.mode === 'global',
+  );
   let booted = false;
   let isPlaying = false;
   let shuffle = readBoolean(SHUFFLE_KEY, false);
@@ -305,7 +103,6 @@ const setupPlayer = (root: HTMLElement) => {
   let muted = readBoolean(MUTED_KEY, false);
   let pendingSeek: { index: number; time: number } | null = null;
   const queueStates = new Map<string, QueueState>();
-  const urlCache = new Map<string, Promise<string | null>>();
 
   const currentTrack = (): Track | null => collection?.tracks[currentIndex] ?? null;
 
@@ -360,6 +157,11 @@ const setupPlayer = (root: HTMLElement) => {
     updateVolumeUI();
   };
 
+  const updateLauncherLabel = () => {
+    const action = panel.hidden ? '打开音乐播放器' : '收起音乐播放器';
+    launcher.setAttribute('aria-label', isPlaying ? `${action}（正在播放）` : action);
+  };
+
   const setPlaying = (playing: boolean) => {
     isPlaying = playing;
     root.dataset.playing = String(playing);
@@ -395,7 +197,7 @@ const setupPlayer = (root: HTMLElement) => {
     root.querySelectorAll<HTMLElement>('[data-music-bars]').forEach((element) => {
       element.hidden = !playing;
     });
-    launcher.setAttribute('aria-label', playing ? '打开音乐播放器（正在播放）' : '打开音乐播放器');
+    updateLauncherLabel();
   };
 
   const updateShuffleUI = () => {
@@ -411,113 +213,6 @@ const setupPlayer = (root: HTMLElement) => {
       if (active) row.setAttribute('aria-current', 'true');
       else row.removeAttribute('aria-current');
     });
-  };
-
-  const renderLyrics = () => {
-    if (!lyricsBox) return;
-    lyricsBox.replaceChildren();
-    activeLyricIndex = -1;
-
-    if (!lyricsLoaded) {
-      const loading = document.createElement('p');
-      loading.className = 'music-panel__lyric-empty';
-      loading.textContent = '歌词加载中…';
-      lyricsBox.append(loading);
-      return;
-    }
-
-    if (lyrics.length === 0) {
-      const empty = document.createElement('p');
-      empty.className = 'music-panel__lyric-empty';
-      empty.textContent = '暂无歌词 / 纯音乐';
-      lyricsBox.append(empty);
-      return;
-    }
-
-    lyrics.forEach((line, index) => {
-      const element = document.createElement('p');
-      element.className = 'music-panel__lyric';
-      element.dataset.musicLyric = String(index);
-      element.dataset.time = String(line.time);
-      element.textContent = line.text;
-      lyricsBox.append(element);
-    });
-  };
-
-  const syncLyrics = (time: number) => {
-    if (
-      !lyricsBox ||
-      currentView !== 'lyrics' ||
-      root.dataset.mode !== 'global' ||
-      lyrics.length === 0
-    )
-      return;
-
-    let index = -1;
-    for (let i = 0; i < lyrics.length; i += 1) {
-      if (lyrics[i] && lyrics[i].time <= time + 0.15) index = i;
-      else break;
-    }
-    if (index === activeLyricIndex) return;
-    activeLyricIndex = index;
-
-    lyricsBox.querySelectorAll<HTMLElement>('[data-music-lyric]').forEach((element) => {
-      element.classList.toggle('is-active', Number(element.dataset.musicLyric) === index);
-    });
-
-    const active = lyricsBox.querySelector<HTMLElement>(`[data-music-lyric="${index}"]`);
-    if (active) {
-      const boxRect = lyricsBox.getBoundingClientRect();
-      const activeRect = active.getBoundingClientRect();
-      if (activeRect.top < boxRect.top + 8 || activeRect.bottom > boxRect.bottom - 8) {
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        lyricsBox.scrollTo({
-          top:
-            lyricsBox.scrollTop +
-            activeRect.top -
-            boxRect.top -
-            boxRect.height / 2 +
-            activeRect.height / 2,
-          behavior: reduceMotion ? 'auto' : 'smooth',
-        });
-      }
-    }
-  };
-
-  const loadLyrics = async (track: Track) => {
-    if (!track.id || (lyricsLoaded && lyricsTrackId === track.id)) return;
-    if (!lyricsLoaded && lyricsRequestTrack === track.id) return;
-
-    const cacheKey = `${LYRICS_CACHE_PREFIX}${track.id}`;
-    const cached = readStorage<LyricLine[]>(cacheKey, LYRICS_TTL);
-    if (Array.isArray(cached)) {
-      lyrics = cached;
-      lyricsTrackId = track.id;
-      lyricsRequestTrack = '';
-      lyricsLoaded = true;
-      renderLyrics();
-      syncLyrics(audio.currentTime);
-      return;
-    }
-
-    const token = ++lyricsToken;
-    lyricsTrackId = track.id;
-    lyricsRequestTrack = track.id;
-    lyrics = [];
-    lyricsLoaded = false;
-    renderLyrics();
-
-    const payload = await fetchJson<{ lrc?: { lyric?: string } }>(
-      joinUrl(apiBase, `/lyric?id=${track.id}`),
-    );
-    if (token !== lyricsToken || lyricsTrackId !== track.id) return;
-
-    lyricsRequestTrack = '';
-    lyrics = parseNeteaseLyrics(payload?.lrc?.lyric ?? '');
-    lyricsLoaded = true;
-    writeStorage(cacheKey, lyrics);
-    renderLyrics();
-    syncLyrics(audio.currentTime);
   };
 
   const setView = (view: 'list' | 'lyrics') => {
@@ -558,64 +253,17 @@ const setupPlayer = (root: HTMLElement) => {
     coverButton.setAttribute('aria-label', `${isPlaying ? '暂停' : '播放'}音乐：${track.name}`);
     if (playButton) playButton.setAttribute('aria-label', isPlaying ? '暂停' : '播放');
 
-    if (lyricsTrackId !== track.id) {
-      lyrics = [];
-      lyricsLoaded = false;
-      lyricsTrackId = '';
-      lyricsRequestTrack = '';
-      renderLyrics();
-    }
+    resetLyrics(track.id);
     if (currentView === 'lyrics' && root.dataset.mode === 'global') void loadLyrics(track);
 
     updateActiveTrack();
     syncLyrics(audio.currentTime);
   };
 
-  const renderTrackList = (value: Collection) => {
-    if (!list) return;
-    list.replaceChildren();
-
-    value.tracks.forEach((track, index) => {
-      const item = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'music-panel__track';
-      button.dataset.musicTrack = String(index);
-      button.setAttribute('aria-label', `${track.name}${track.artist ? ` · ${track.artist}` : ''}`);
-
-      const number = document.createElement('span');
-      number.className = 'music-panel__track-index';
-      number.setAttribute('aria-hidden', 'true');
-      number.textContent = String(index + 1).padStart(2, '0');
-
-      const body = document.createElement('span');
-      body.className = 'music-panel__track-body';
-
-      const name = document.createElement('span');
-      name.className = 'music-panel__track-name';
-      name.textContent = track.name;
-
-      const artist = document.createElement('span');
-      artist.className = 'music-panel__track-artist';
-      artist.textContent = track.artist || '未知艺术家';
-
-      body.append(name, artist);
-      button.append(number, body);
-      button.addEventListener('click', () => {
-        void playIndex(index, true, { reportError: true });
-      });
-
-      item.append(button);
-      list.append(item);
-    });
-
-    list.hidden = false;
-  };
-
   const renderCollection = (value: Collection) => {
     if (status) status.hidden = true;
     root.dataset.state = isPlaying ? 'playing' : 'ready';
-    renderTrackList(value);
+    renderTrackList(list, value, (index) => void playIndex(index, { reportError: true }));
     updateTrackUI();
   };
 
@@ -634,33 +282,7 @@ const setupPlayer = (root: HTMLElement) => {
     });
   };
 
-  const getTrackUrl = (track: Track): Promise<string | null> => {
-    const cached = urlCache.get(track.id);
-    if (cached) return cached;
-
-    const request = (async (): Promise<string | null> => {
-      for (const level of ['exhigh', 'standard'] as const) {
-        const payload = await fetchJson<{ data?: { url?: string | null }[] }>(
-          joinUrl(apiBase, `/song/url/v1?id=${track.id}&level=${level}`),
-        );
-        const url = payload?.data?.[0]?.url;
-        if (typeof url === 'string' && url.length > 0) return secureUrl(url);
-      }
-
-      const legacy = await fetchJson<{ data?: { url?: string | null }[] }>(
-        joinUrl(apiBase, `/song/url?id=${track.id}`),
-      );
-      const url = legacy?.data?.[0]?.url;
-      return typeof url === 'string' && url.length > 0 ? secureUrl(url) : null;
-    })();
-
-    urlCache.set(track.id, request);
-    void request.then((url) => {
-      // 无音源不缓存，之后仍可重试
-      if (!url) urlCache.delete(track.id);
-    });
-    return request;
-  };
+  const urlCache = createUrlCache(apiBase);
 
   const resetProgress = () => {
     if (progress) {
@@ -678,37 +300,32 @@ const setupPlayer = (root: HTMLElement) => {
 
   const playIndex = async (
     index: number,
-    autoplay: boolean,
-    options: { reportError?: boolean; seek?: number | null } = {},
+    options: { reportError?: boolean; seek?: number | null; history?: number[] } = {},
   ) => {
-    const value = collection;
-    if (!value) return;
-
-    const track = value.tracks[index];
+    const track = collection?.tracks[index];
     if (!track) return;
 
-    const token = ++playToken;
-    currentIndex = index;
-    updateTrackUI();
-    resetProgress();
+    const request = selection.begin(index);
     setError(null);
-
-    const url = await getTrackUrl(track);
-    if (token !== playToken) return;
-
+    const url = await urlCache.get(track.id).catch(() => null);
+    if (!request.finish()) return;
     if (!url) {
       markUnavailable(index);
-      root.dataset.state = 'error';
-      setError('该歌曲暂不可播放');
+      if (audio.paused) root.dataset.state = 'error';
+      setError(`《${track.name}》暂不可播放`);
       return;
     }
 
+    currentIndex = index;
+    if (options.history) history = options.history;
+    updateTrackUI();
     root
       .querySelector<HTMLElement>(`[data-music-track="${index}"]`)
       ?.classList.remove('is-unavailable');
 
-    if (audio.dataset.trackId !== track.id) {
+    if (audio.dataset.trackId !== track.id || audio.getAttribute('src') !== url) {
       audio.pause();
+      resetProgress();
       audio.src = url;
       audio.dataset.trackId = track.id;
       audio.load();
@@ -719,6 +336,7 @@ const setupPlayer = (root: HTMLElement) => {
     if (pendingSeek?.index === index) pendingSeek = null;
     if (typeof seek === 'number' && Number.isFinite(seek)) {
       const applySeek = () => {
+        if (!request.current()) return;
         const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
         const target = duration > 0 ? Math.min(seek, Math.max(0, duration - 0.5)) : seek;
         audio.currentTime = Math.max(0, target);
@@ -728,12 +346,10 @@ const setupPlayer = (root: HTMLElement) => {
       else audio.addEventListener('loadedmetadata', applySeek, { once: true });
     }
 
-    if (!autoplay) return;
-
     try {
       await audio.play();
     } catch {
-      if (token !== playToken) return;
+      if (!request.current()) return;
       if (options.reportError) {
         root.dataset.state = 'error';
         setError('播放失败，请稍后重试');
@@ -743,45 +359,39 @@ const setupPlayer = (root: HTMLElement) => {
     }
   };
 
-  const chooseNextIndex = (delta: number): number => {
-    const length = collection?.tracks.length ?? 0;
-    if (length <= 1) return 0;
-
-    if (!shuffle) return (currentIndex + delta + length) % length;
-
-    if (delta < 0 && history.length > 0) {
-      return history.pop() ?? currentIndex;
-    }
-
-    let next = currentIndex;
-    while (next === currentIndex) next = Math.floor(Math.random() * length);
-    if (delta > 0) {
-      history.push(currentIndex);
-      if (history.length > 50) history.shift();
-    }
-    return next;
-  };
-
   const skipTrack = (delta: number) => {
-    void playIndex(chooseNextIndex(delta), true, { reportError: true });
+    const next = nextTrack(
+      shuffle ? currentIndex : (selection.pending ?? currentIndex),
+      collection?.tracks.length ?? 0,
+      delta,
+      shuffle,
+      history,
+    );
+    void playIndex(next.index, { reportError: true, history: next.history });
   };
 
   const togglePlayback = async () => {
+    selection.cancel();
     if (!audio.paused) {
       audio.pause();
       return;
     }
 
     if (!collection) {
+      const page = document.body;
       await ensureSourceLoaded();
-      if (!collection) return;
+      if (!collection || page !== document.body || root.dataset.dismissed === 'true') return;
     }
 
     const track = currentTrack();
     if (!track) return;
 
-    if (audio.dataset.trackId !== track.id) {
-      await playIndex(currentIndex, true, { reportError: true });
+    const sameTrack = audio.dataset.trackId === track.id;
+    if (!sameTrack || !urlCache.isFresh(track.id)) {
+      await playIndex(currentIndex, {
+        reportError: true,
+        seek: sameTrack ? (audio.ended ? 0 : audio.currentTime) : undefined,
+      });
       return;
     }
 
@@ -809,7 +419,7 @@ const setupPlayer = (root: HTMLElement) => {
   const setPanelOpen = (open: boolean, restoreFocus = false) => {
     root.dataset.open = String(open);
     panel.hidden = !open;
-    launcher.hidden = open;
+    updateLauncherLabel();
     launcher.setAttribute('aria-expanded', String(open));
 
     if (open) {
@@ -858,7 +468,7 @@ const setupPlayer = (root: HTMLElement) => {
     const token = ++switchToken;
     captureState();
     audio.pause();
-    playToken += 1;
+    selection.cancel();
 
     activeKey = key;
     activeSource = source;
@@ -868,13 +478,8 @@ const setupPlayer = (root: HTMLElement) => {
     pendingSeek = null;
     setImage(panelCover, panelPlaceholder, '');
     setImage(coverImage, coverPlaceholder, '');
-    lyrics = [];
-    lyricsLoaded = false;
-    lyricsTrackId = '';
-    lyricsRequestTrack = '';
-    activeLyricIndex = -1;
+    resetLyrics();
     setError(null);
-    renderLyrics();
     root.dataset.state = 'loading';
 
     if (status) {
@@ -919,9 +524,9 @@ const setupPlayer = (root: HTMLElement) => {
     }
 
     renderCollection(value);
-    const shouldPlay = resume || Boolean(saved?.wasPlaying);
+    const shouldPlay = root.dataset.dismissed !== 'true' && (resume || Boolean(saved?.wasPlaying));
     if (shouldPlay) {
-      await playIndex(currentIndex, true);
+      await playIndex(currentIndex);
     } else {
       // 不自动播放时不要预取音频地址；等用户点击播放再请求
       audio.dataset.trackId = '';
@@ -941,6 +546,12 @@ const setupPlayer = (root: HTMLElement) => {
     root.dataset.mode = mode;
     root.dataset.dismissed = 'false';
 
+    if (mode === 'article' && !panel.hidden) setPanelOpen(false);
+    if (!pageSource || activeKey !== sourceKey(pageSource)) {
+      selection.cancel();
+      switchToken++;
+      collectionPromise = null;
+    }
     if (!pageSource) {
       root.hidden = true;
       audio.pause();
@@ -979,7 +590,7 @@ const setupPlayer = (root: HTMLElement) => {
   setPlaying(false);
   setView('list');
 
-  launcher.addEventListener('click', () => setPanelOpen(true));
+  launcher.addEventListener('click', () => setPanelOpen(panel.hidden));
   panelClose?.addEventListener('click', () => setPanelOpen(false, true));
   playButton?.addEventListener('click', () => void togglePlayback());
   prevButton?.addEventListener('click', () => skipTrack(-1));
@@ -1043,13 +654,15 @@ const setupPlayer = (root: HTMLElement) => {
       return;
     }
     if (shuffle || currentIndex < collection.tracks.length - 1) {
-      void playIndex(chooseNextIndex(1), true);
+      if (selection.pending === null) skipTrack(1);
     } else {
       setPlaying(false);
     }
   });
   audio.addEventListener('error', () => {
-    if (!audio.currentSrc) return;
+    const id = audio.dataset.trackId;
+    if (!id) return;
+    urlCache.invalidate(id);
     audio.dataset.trackId = '';
     root.dataset.state = 'error';
     setError('音频加载失败');
@@ -1065,8 +678,9 @@ const setupPlayer = (root: HTMLElement) => {
   });
 
   articleClose?.addEventListener('click', () => {
-    captureState();
+    selection.cancel();
     audio.pause();
+    captureState();
     root.dataset.dismissed = 'true';
   });
 
