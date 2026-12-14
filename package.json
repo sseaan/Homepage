@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "images:size": "node scripts/blog-image-size.mjs",
+    "images:ech0": "node scripts/ech0-thumbnails.mjs",
     "mock:twikoo": "node scripts/mock-twikoo.mjs",
     "test": "vitest run"
   },

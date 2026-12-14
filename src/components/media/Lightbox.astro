@@ -4,6 +4,9 @@
  *
  * 只要图片位于 [data-lightbox-group] 或 .gallery 内，就会被增强为可点击；
  * 点击后按所属分组浏览，支持左右箭头、Esc 关闭和焦点回归。
+ *
+ * 弹窗铺满视口，因此不用 closedby="any"（没有“弹窗外面”可点），
+ * 空白处关闭由下面的 click 监听处理；关闭后的焦点由 showModal() 原生归还。
  */
 import '../../styles/lightbox.css';
 ---
@@ -46,7 +49,6 @@ import '../../styles/lightbox.css';
 
   let gallery: { src: string; alt: string }[] = [];
   let index = 0;
-  let lastTrigger: HTMLImageElement | null = null;
 
   const getGroup = (image: HTMLImageElement): HTMLElement | null =>
     image.closest<HTMLElement>('.gallery') ?? image.closest<HTMLElement>('[data-lightbox-group]');
@@ -93,15 +95,13 @@ import '../../styles/lightbox.css';
     if (triggerIndex === -1) return;
 
     gallery = images.map((item) => ({
-      src: item.currentSrc || item.src,
+      src: item.dataset.originalSrc || item.currentSrc || item.src,
       alt: item.alt ?? '',
     }));
     index = triggerIndex;
-    lastTrigger = image;
     update();
 
     if (typeof root.showModal === 'function') {
-      document.documentElement.classList.add('lightbox-open');
       root.showModal();
       closeEl?.focus();
     }
@@ -144,7 +144,6 @@ import '../../styles/lightbox.css';
       const target = event.target as HTMLElement | null;
       if (target === root || target?.classList.contains('lightbox__stage')) close();
     });
-
     root.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -156,12 +155,7 @@ import '../../styles/lightbox.css';
     });
 
     root.addEventListener('close', () => {
-      document.documentElement.classList.remove('lightbox-open');
       gallery = [];
-      const trigger = lastTrigger;
-      lastTrigger = null;
-      // dialog 默认的焦点恢复可能晚于 close 事件，放到下一帧确保回到原图片
-      if (trigger?.isConnected) window.requestAnimationFrame(() => trigger.focus());
     });
   };
 
@@ -204,9 +198,7 @@ import '../../styles/lightbox.css';
 
   document.addEventListener('astro:before-swap', () => {
     close();
-    document.documentElement.classList.remove('lightbox-open');
     gallery = [];
-    lastTrigger = null;
   });
 
   document.addEventListener('astro:page-load', boot);

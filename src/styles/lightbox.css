@@ -3,8 +3,9 @@
  * 图片只有在 [data-lightbox-group] 或 .gallery 内才会被增强为可点击。
  */
 
-html.lightbox-open {
-  overflow: hidden;
+/* 弹窗占满视口，用原生的滚动包含行为代替 html{overflow:hidden}，避免丢滚动条与布局跳动 */
+.lightbox:modal {
+  overscroll-behavior: contain;
 }
 
 img.is-zoomable {
@@ -31,6 +32,9 @@ img.is-zoomable:focus-visible {
 .lightbox::backdrop {
   background: rgba(0, 0, 0, 0.82);
   backdrop-filter: blur(2px);
+  /* ::backdrop 默认不是滚动容器，显式包含才能阻止滚动手势穿透到页面 */
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .lightbox__bar {

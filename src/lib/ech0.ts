@@ -2,14 +2,14 @@
  * Ech0 Atom Feed 解析、清洗与请求。
  *
  * 安全边界：
- * - Feed 内容视为不可信 HTML，先经 DOMPurify 白名单清洗，再交给页面插入；
+ * - Feed 内容视为不可信 HTML：优先用原生 Sanitizer API（`Element.setHTML`）白名单清洗；
+ *   Safari 等缺少原生实现时才按需加载 DOMPurify，不给已经支持原生 API 的浏览器发多余体积；
  * - 链接只允许 http(s)，指向 echo.ssean.cn 的内部地址统一升级为 https；
  * - 图片必须使用 https（内部 http 先升级，其余 http 图片直接丢弃）；
  * - 外链统一加 target/rel，图片加 lazy / no-referrer。
  *
  * 浏览器与测试（jsdom）都会用到 DOM API，因此本模块只在客户端脚本或测试中导入。
  */
-import DOMPurify from 'dompurify';
 
 export interface Ech0Item {
   id: string;
@@ -100,6 +100,92 @@ const FORBID_TAGS = [
 
 const FORBID_ATTR = ['style', 'class', 'id', 'srcset', 'sizes', 'onerror', 'onload', 'onclick'];
 
+/**
+ * 不认识的包装元素：拆掉标签但保留文字，与 DOMPurify 的 `KEEP_CONTENT` 对齐。
+ * 原生 Sanitizer 默认会把未列入 elements 的元素连同内容一起删掉。
+ */
+const UNWRAP_TAGS = [
+  'div',
+  'section',
+  'article',
+  'header',
+  'footer',
+  'aside',
+  'nav',
+  'main',
+  'figure',
+  'figcaption',
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'td',
+  'th',
+  'caption',
+  'dl',
+  'dt',
+  'dd',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'small',
+  'sub',
+  'sup',
+  'mark',
+  'del',
+  'ins',
+  'time',
+  'abbr',
+  'cite',
+  'q',
+];
+
+/** 原生 Sanitizer 配置：与下面的 DOMPurify 白名单保持一致 */
+const SANITIZER_CONFIG = {
+  elements: ALLOWED_TAGS,
+  attributes: ALLOWED_ATTR,
+  replaceWithChildrenElements: UNWRAP_TAGS,
+};
+
+/** DOMPurify 回退配置：按 guide 的要求对齐原生行为（不保留 aria-* / data-*） */
+const PURIFY_CONFIG = {
+  ALLOWED_TAGS,
+  ALLOWED_ATTR,
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
+  FORBID_TAGS,
+  FORBID_ATTR,
+  KEEP_CONTENT: true,
+};
+
+type DOMPurifyModule = typeof import('dompurify').default;
+
+let domPurifyPromise: Promise<DOMPurifyModule> | undefined;
+
+/** DOMPurify 只在浏览器缺少原生 Sanitizer API 时才会下载 */
+const loadDOMPurify = (): Promise<DOMPurifyModule> => {
+  domPurifyPromise ??= import('dompurify').then((module) => module.default ?? module);
+  return domPurifyPromise;
+};
+
+/** 把不可信 HTML 清洗后放进一个游离容器，后续再做 URL / 图片 / 话题标签规范化 */
+async function sanitizeIntoContainer(raw: string): Promise<Element> {
+  const container = document.implementation.createHTMLDocument('').createElement('div');
+
+  if ('setHTML' in Element.prototype) {
+    container.setHTML(raw, { sanitizer: SANITIZER_CONFIG });
+    return container;
+  }
+
+  const DOMPurify = await loadDOMPurify();
+  container.innerHTML = DOMPurify.sanitize(raw, PURIFY_CONFIG);
+  return container;
+}
+
 /** 取直接子元素（忽略命名空间前缀差异） */
 function childElement(parent: Element, localName: string): Element | undefined {
   return Array.from(parent.children).find((child) => child.localName === localName);
@@ -138,20 +224,10 @@ function escapeHtml(value: string): string {
  * @param raw 原始 HTML（或纯文本）
  * @param base 用于解析相对地址的基准 URL
  */
-export function sanitizeEch0Html(raw: string, base: string): string {
+export async function sanitizeEch0Html(raw: string, base: string): Promise<string> {
   if (!raw) return '';
 
-  const clean = DOMPurify.sanitize(raw, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,
-    FORBID_TAGS,
-    FORBID_ATTR,
-    KEEP_CONTENT: true,
-  });
-
-  const container = document.implementation.createHTMLDocument('').createElement('div');
-  container.innerHTML = clean;
+  const container = await sanitizeIntoContainer(raw);
 
   // 链接：只保留 http(s)，内部域名升级 https，外链加安全属性
   container.querySelectorAll('a').forEach((anchor) => {
@@ -190,7 +266,7 @@ export function sanitizeEch0Html(raw: string, base: string): string {
 }
 
 /** 解析 Atom 文本；不发起任何网络请求 */
-export function parseEch0Feed(xml: string, options: ParseOptions): Ech0Feed {
+export async function parseEch0Feed(xml: string, options: ParseOptions): Promise<Ech0Feed> {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const parserError = doc.querySelector('parsererror');
   const root = doc.documentElement;
@@ -210,7 +286,7 @@ export function parseEch0Feed(xml: string, options: ParseOptions): Ech0Feed {
   const title = childText(root, 'title') || 'Ech0';
 
   const entries = Array.from(root.children).filter((child) => child.localName === 'entry');
-  const items: Ech0Item[] = [];
+  const candidates: { entry: Element; id: string; url: string; publishedAt: Date }[] = [];
   const seen = new Set<string>();
   let skipped = 0;
 
@@ -232,27 +308,31 @@ export function parseEch0Feed(xml: string, options: ParseOptions): Ech0Feed {
     const key = id || url;
     if (seen.has(key)) continue;
     seen.add(key);
+    candidates.push({ entry, id: key, url, publishedAt });
+  }
 
+  // 先按原来的去重和排序规则选出可见条目，再清洗每条要输出的 HTML。
+  candidates.sort((a, b) => b.publishedAt.valueOf() - a.publishedAt.valueOf());
+  const items: Ech0Item[] = [];
+  for (const { entry, id, url, publishedAt } of candidates.slice(0, Math.max(0, maxItems))) {
     const content = childElement(entry, 'content') ?? childElement(entry, 'summary');
     const type = content?.getAttribute('type') ?? 'text';
     const raw = content?.textContent ?? '';
     const rawHtml = type === 'html' || type === 'xhtml' ? raw : `<p>${escapeHtml(raw)}</p>`;
 
     items.push({
-      id: key,
+      id,
       title: childText(entry, 'title'),
       url,
       publishedAt,
-      html: sanitizeEch0Html(rawHtml, url),
+      html: await sanitizeEch0Html(rawHtml, url),
     });
   }
-
-  items.sort((a, b) => b.publishedAt.valueOf() - a.publishedAt.valueOf());
 
   return {
     title,
     siteUrl,
-    items: items.slice(0, Math.max(0, maxItems)),
+    items,
     total: entries.length,
     skipped,
   };
@@ -265,10 +345,8 @@ export function parseEch0Feed(xml: string, options: ParseOptions): Ech0Feed {
  */
 export async function fetchEch0Feed(options: FetchOptions): Promise<Ech0Feed> {
   const timeoutMs = options.timeoutMs ?? 10_000;
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  const onAbort = () => controller.abort();
-  options.signal?.addEventListener('abort', onAbort, { once: true });
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
 
   try {
     const response = await fetch(options.feedUrl, {
@@ -276,7 +354,7 @@ export async function fetchEch0Feed(options: FetchOptions): Promise<Ech0Feed> {
       mode: 'cors',
       cache: 'no-store',
       headers: { Accept: 'application/atom+xml, application/xml;q=0.9, text/xml;q=0.8' },
-      signal: controller.signal,
+      signal,
     });
 
     if (!response.ok) {
@@ -284,15 +362,13 @@ export async function fetchEch0Feed(options: FetchOptions): Promise<Ech0Feed> {
     }
 
     const xml = await response.text();
-    return parseEch0Feed(xml, { feedUrl: options.feedUrl, maxItems: options.maxItems });
+    return await parseEch0Feed(xml, { feedUrl: options.feedUrl, maxItems: options.maxItems });
   } catch (error) {
-    if (controller.signal.aborted) {
+    if (options.signal?.aborted) throw options.signal.reason;
+    if (deadline.aborted) {
       throw new Ech0FetchError('读取 Feed 超时，请稍后重试。');
     }
     if (error instanceof Ech0FetchError || error instanceof Ech0ParseError) throw error;
     throw new Ech0FetchError('无法连接 Ech0，可能是网络问题或跨域限制。');
-  } finally {
-    window.clearTimeout(timer);
-    options.signal?.removeEventListener('abort', onAbort);
   }
 }
