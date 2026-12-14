@@ -10,7 +10,7 @@
 一个以静态内容为主的个人主页，包含五个顶栏入口：
 
 - Home：个人简介、最近更新、经历、兴趣、游戏
-- Projects：Nexthrum / Voxi / powguard / 煎蛋 RSS 的预览、说明与外链
+- Projects：Nexthrum / Voxi / HappyRun / GDUT-Helper / powguard / 煎蛋 RSS 的预览、说明与外链
 - Blog：Markdown 文章、目录、灯箱、分享卡片、评论
 - Ech0：公开动态 Feed，连接 `https://echo.ssean.cn`
 - About：完整介绍、技术栈、友链
@@ -26,14 +26,18 @@
 - 主站保持静态输出 `output: 'static'`，不引入 SSR、Edge Function、数据库或在线 CMS。
 - 不引入 React/Vue/Svelte/Tailwind 等 UI 框架；交互使用原生 CSS + 渐进增强脚本。
 - 不把密钥、Twikoo 管理凭据、API cookie 写入前端或 Git。`.env` 被忽略，只提交 `.env.example`。
-- 不绕过 DOMPurify 直接插入 Ech0 Feed HTML。
+- 不绕过 `src/lib/ech0.ts` 的清洗管道直接插入 Ech0 Feed HTML；清洗优先用原生 Sanitizer API，Safari 等缺失原生实现的浏览器才按需加载 DOMPurify。
+- **浏览器兼容基线**：以 Baseline 广泛可用为准；新近特性只做渐进增强，兜底代码 ≤ 20 行且不引入新依赖（例如 `closedby` 的 pointer 兜底）。禁止无条件加载 polyfill 包。
 - 不随意修改文章 slug；评论路径依赖稳定的 `/blog/<slug>`。
 - Twikoo 客户端使用仓库内固定版本 `public/vendor/twikoo/twikoo-2.0.17.all.min.js`，不要改回第三方 CDN。
 - 不把生产域名、社交链接、个人资料硬编码进组件；统一放 `src/config/site.ts` 或 `src/data`。
 - 新增视觉样式必须使用 `src/styles/tokens.css` / `themes.css` 的令牌，不在组件里硬编码主题色。
+- 颜色只在 `themes.css` 的 `*-light` / `*-dark` 原始值里写一次，令牌通过 `light-dark()` 派生；三态开关只切换 `color-scheme`，不要再整块复制深色配色。
+- 正文链接下划线统一用 `text-decoration-*`，不用 `border-bottom` 假下划线。
 - 不自动播放音乐；音频接口失败、VIP 或无音源时必须优雅降级；全局播放器默认只显示入口按钮，点击后才请求歌单。首次加载不自动播放，但用户已在播放时跨页必须继续。
 - 跨页连续播放依赖 `ClientRouter` + `transition:persist="site-music-player"`；不要移除持久化音乐根节点，也不要在导航后重建 `<audio>`。
 - 所有交互控件必须有键盘焦点、可访问名称和适当的 `aria-*`；尊重 `prefers-reduced-motion`。
+- 弹窗统一用原生 `<dialog>` + `showModal()`：点击遮罩关闭交给 `closedby="any"`（Safari 用 pointer 兜底），焦点归还不手写；锁定背景滚动用 `dialog:modal { overscroll-behavior: contain }`，不用 `html { overflow: hidden }`。
 
 ## 3. 环境与命令
 
@@ -181,7 +185,8 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 - 分享栏固定 X / 邮件 / 分享卡片 / 复制链接，不增加 Facebook、微博、Telegram。
 - 分享卡片为 Canvas 生成，宽 1080px，高度随标题/摘要动态计算；颜色读取 `--color-*` / `--doodle-accent` 令牌（深色模式生成深色卡片），标题用衬线、眉标与页脚用等宽，发丝外框替代粗黑边；顶部品牌/日期同一中心线，图片收在页边距内。
 - 主题顺序固定为 **自动 → 白天 → 黑夜**；首屏 ThemeInit 防闪烁；无 JS 跟随系统。
-- 开屏点阵约 1 秒，同一会话只播放一次；`prefers-reduced-motion: reduce` 时跳过。
+- 仅首页显示约 0.8 秒的点阵开屏。同一会话只播放一次，减少动效时跳过。
+- 窄屏首页签名和头像并排，避免重复展示最新文章。粘性页头采用全局滚动偏移，区块勿重复叠加同等高度的滚动外边距。
 
 ## 7. 客户端服务
 
@@ -189,8 +194,11 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 
 - 页面加载时浏览器直接读取 `src/config/site.ts` 的 `feedUrl`；构建不依赖 Ech0。
 - 请求使用 `credentials: 'omit'`、超时和重试；失败显示原站入口。
-- HTML 必须先经 `src/lib/ech0.ts` 的 DOMPurify 白名单清洗；内部 http 升级为 https；图片懒加载、失败移除但保留正文。
-- 图片布局：1 张单图、2–4 张轮播、5+ 张宫格；超过 9 张的第 9 格链接原站。
+- HTML 必须经 `src/lib/ech0.ts` 清洗：优先 `Element.setHTML`（原生 Sanitizer），缺失时才 `import('dompurify')`；内部 http 升级为 https；图片懒加载、失败移除但保留正文。
+- `sanitizeEch0Html` / `parseEch0Feed` / `fetchEch0Feed` 都是 async，调用时必须 await（懒加载 DOMPurify 需要）。新增字段时同步 `tests/fixtures/`。
+- 图片布局由 `src/lib/ech0-media.ts` 管理，1 张单图、2–4 张轮播、5 张以上宫格，超过 9 张的第 9 格链接原站。
+- 缩略图仅使用已知图床和本地清单。手动运行 `pnpm images:ech0` 时同步提交预览和清单，构建不联网获取图片。灯箱打开原图。预览和原图都失败后按剩余数量重排。
+- 加载态必须给 `.ech0-feed` 预留高度（`[data-state='loading'] { min-height: 70vh }`）：否则 feed 到位后会把 footer 顶出视口，这是本页唯一可测的 CLS 来源。`.ech0-feed` 的 `align-content: start` 不能删，否则预留高度会拉伸 `::before` 标签和加载框。
 - 不要关闭浏览器安全策略来绕过 CORS；改为服务端代理或接受失败态。
 - 修改解析/清洗逻辑时更新 `tests/ech0.test.ts` 与 `tests/fixtures/`。
 
@@ -207,14 +215,15 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 ### api-enhanced 音乐播放器
 
 - 全局歌单在 `src/config/site.ts` 的 `music.playlist`（网易云歌单链接或纯数字 ID）；null 时不渲染。
-- 全站只在浏览页面右下角显示「听歌」入口；点击后展开面板，收起后继续播放；未打开前不请求 API。面板含封面、曲目列表、随机、上一首/播放/下一首、音量、进度条和歌词。
-- 文章有 `music` 时隐藏全站入口，替换为文章自己的单曲/歌单，默认显示现有右下角封面按钮；歌单按顺序自动续播。
+- 宽屏显示右下角「听歌」入口，76rem 及以下在页头显示音乐按钮。点击后展开面板，收起后继续播放；未打开前不请求 API。面板含封面、曲目列表、随机、上一首/播放/下一首、音量、进度条和歌词。
+- 文章有 `music` 时隐藏全站入口，替换为文章自己的单曲/歌单，默认在同一位置显示封面按钮；歌单按顺序自动续播。
 - 页面上下文通过 `<body data-page-music="...">` 传给持久播放器；音乐根节点带 `transition:persist`，ClientRouter 导航时同一个 `<audio>` 元素被保留，因此跨页不中断。
 - 音乐根节点内的两种 UI（全局面板 + 文章封面）同时在 DOM 中，由 `data-mode` 切换；不要按页面条件决定是否渲染，否则持久化会失效。
 - 歌单/歌曲信息缓存到 `localStorage` 24 小时，歌词缓存 7 天；缓存键以 `site-music:` 开头。不要在未播放时预取 `/song/url`。
 - 解析：`src/lib/netease.ts` 的 `parseNeteaseMusicSource` / `parseNeteaseLyrics`；纯数字默认单曲，歌单使用歌单链接或 `playlist:<id>`。
 - 接口：单曲 `/song/detail?ids=`，歌单 `/playlist/detail?id=` + `/playlist/track/all`，歌词 `/lyric?id=`；音频 `/song/url/v1?id=&level=exhigh`，失败回退 `standard` 和旧 `/song/url`。
-- 客户端逻辑在 `src/lib/netease-player.ts`，组件在 `src/components/music/MusicPlayer.astro`；动态生成的曲目/歌词样式在 `src/styles/music.css`，不要改成 scoped。
+- `src/lib/music/` 负责请求、存储、歌词、列表与切歌选择。新地址可用后才提交歌曲索引和历史，切源或暂停时取消旧请求的提交资格。
+- 客户端入口在 `src/lib/netease-player.ts`，组件在 `src/components/music/MusicPlayer.astro`；动态生成的曲目/歌词样式在 `src/styles/music.css`，不要改成 scoped。
 - HTTPS 站点要求 API 也是 HTTPS；CORS 由 api-enhanced 的 `CORS_ALLOW_ORIGIN` 配置。
 - 不硬编码歌曲、不自动播放、不下载音频；只播放有授权的音乐。加载失败、VIP、无音源和音频错误都要有可见状态。
 
@@ -222,6 +231,7 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 
 - `BaseLayout` 启用 Astro `ClientRouter`；所有页面级脚本必须在 `astro:page-load` 后重新初始化，或使用 `data-*-ready` 等幂等守卫。
 - 全局监听器（主题、灯箱、音乐）只绑定一次；页面级监听器在 `astro:before-swap` 清理，避免跨页重复。
+- 目录高亮用 `IntersectionObserver` 在标题跨过阅读线时判定，不要在 `scroll` 帧里遍历标题读 `getBoundingClientRect()`；阅读进度的正文几何只在测量时算一次，滚动帧里只用算数。
 - 新增交互组件时至少验证：直接访问、从其它页面客户端跳转进入、返回上一页、浏览器前进/后退。
 - 不要把页面专属状态（文章 ID、评论 path、当前音乐）写进持久化根节点；通过新的 `<body>` 属性或当前 DOM 读取。
 
@@ -304,8 +314,11 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 | 音乐     | api-enhanced 可选；全局歌单入口默认折叠，文章 music 覆盖歌单并默认显示封面；ClientRouter + persist 跨页延续 |
 | 跨页脚本 | ClientRouter 下脚本只执行一次；页面级初始化统一挂 `astro:page-load`，全局监听器只绑定一次                   |
 | Twikoo   | 固定客户端版本，自托管，懒加载；不改评论 path                                                               |
-| Ech0     | 客户端读取 + DOMPurify；构建不依赖线上 Feed                                                                 |
-| 字体     | Great Vibes 自托管，SIL OFL；正文不回退到远程字体                                                           |
+| Ech0     | 客户端读取；原生 Sanitizer 优先、DOMPurify 按需加载；构建不依赖线上 Feed                                    |
+| 字体     | Great Vibes 自托管，SIL OFL；正文不回退到远程字体；首页 `<link rel="preload">` 该 woff2（首屏 LCP 资源）    |
+| 主题令牌 | 色值只写一次，令牌用 `light-dark()` 派生；不支持它的浏览器停留在白天配色（无 JS 也能跟随系统）              |
+| 弹窗     | 原生 `closedby="any"` + Safari pointer 兜底；不手写遮罩监听与焦点回归                                       |
+| 下划线   | 统一 `text-decoration-*`；不再用 `border-bottom` + `padding-bottom` 模拟                                    |
 | 游戏装饰 | 绝区零橙色 / 胡闹厨房番茄红，统一 `// 名称` + `+ + +`，不改图标/背景                                        |
 | 域名     | 正式站点固定 `https://www.ssean.cn`；Canonical / RSS / sitemap 都使用 www                                   |
 | 历史计划 | 已移除；本文件是唯一工程规范，README 是使用说明                                                             |

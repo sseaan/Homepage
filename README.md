@@ -2,7 +2,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/sseaan/Homepage/ci.yml?style=flat&label=CI&labelColor=171717&color=2f6f45&logo=githubactions&logoColor=ffffff)](https://github.com/sseaan/Homepage/actions/workflows/ci.yml) [![Astro](https://img.shields.io/github/package-json/dependency-version/sseaan/Homepage/astro?style=flat&label=Astro&labelColor=171717&color=BC52EE&logo=astro&logoColor=ffffff)](https://astro.build/) [![Node](https://img.shields.io/badge/Node-24.18.0-81A1C1?style=flat&labelColor=171717&logo=nodedotjs&logoColor=ffffff)](https://nodejs.org/) [![License](https://img.shields.io/badge/License-AGPL--3.0-4C566A?style=flat&labelColor=171717&logo=opensourceinitiative&logoColor=ffffff)](LICENSE)
 
-轻量、克制、持续维护的个人主页：Home / Blog / Ech0 / About 四个入口，Astro 静态生成。
+轻量、克制、持续维护的个人主页：Home / Projects / Blog / Ech0 / About 五个入口，Astro 静态生成。
 
 极简黑白为底，只用细线与留白分隔内容；暖橙只手绘笔触里出现，作为页头、头像、返回箭头、星号和圈选的批注。内容以 Markdown 管理，评论、动态和全站音乐分别在浏览器端连接独立服务，主站保持纯静态。
 
@@ -25,7 +25,7 @@
 ## 特性
 
 - **五个入口**：Home、Projects、Blog、Ech0、About；Header、页脚和页面容器共用 60rem 栏宽，首页经历为 44rem 窄栏，文章正文 40rem。
-- **项目页**：`/projects/` 用三列书签卡片展示 Nexthrum、Voxi、powguard 与煎蛋 RSS；每张卡片含 4:3 预览、状态、域名/平台、技术栈和源码/下载入口。
+- **项目页**：`/projects/` 用三列书签卡片展示 Nexthrum、Voxi、HappyRun、GDUT-Helper、powguard 与煎蛋 RSS；每张卡片含 4:3 预览、状态、域名/平台、技术栈和源码/下载入口。
 - **极简视觉**：纯色纸面、灰阶、1px 发丝分隔线、直角；无底纹、无渐变光晕、无阴影卡片，手绘装饰只出现在少量位置。
 - **三态主题**：自动 → 白天 → 黑夜，点一次切换一次，首屏内联脚本避免闪烁。
 - **Markdown 博客**：Content Collections + Zod 校验，支持草稿过滤、标签、阅读时长、RSS、sitemap、上一篇/下一篇和右侧树状目录。
@@ -33,10 +33,10 @@
 - **Markdown 扩展**：提示块、`==高亮==`、行内/整段剧透、折叠、图注、画廊、任务列表、代码块语言/行号/复制按钮。
 - **共享图片灯箱**：Blog 与 Ech0 共用一套 `<dialog>`，支持同组切换、Esc 关闭、焦点回归和滚动锁定。
 - **文章分享**：X、邮件、生成分享卡片、复制链接；分享卡片是 1080px 宽的 PNG，可下载或长按保存。
-- **全站音乐**：可选接入 api-enhanced；右下角「听歌」入口打开全局歌单，支持随机、音量、同步歌词与进度控制，并借助 ClientRouter 跨页继续播放；文章可用 frontmatter 覆盖为单曲/歌单并默认显示封面播放器。
+- **全站音乐**：可选接入 api-enhanced；通过「听歌」入口打开全局歌单，支持随机、音量、同步歌词与进度控制，并借助 ClientRouter 跨页继续播放；文章可用 frontmatter 覆盖为单曲/歌单并默认显示封面播放器。
 - **跨页无缝**：ClientRouter 导航保留主题、音乐播放器与播放进度；页面级脚本在导航后重新初始化，灯箱、评论、Ech0、目录和分享卡片不会失效。
 - **友链**：卡片显示站点图标，加载失败回退名称首字母；About 页提供本站友链信息、默认展开的交换说明和折叠的失效说明。
-- **Ech0 动态**：浏览器读取公开 Atom Feed，DOMPurify 清洗，按图片数量自动切换单图、轮播和宫格。
+- **Ech0 动态**：浏览器读取公开 Atom Feed，先经原生 Sanitizer API 白名单清洗（Safari 等才回退 DOMPurify），按图片数量自动切换单图、轮播和宫格。
 - **Twikoo 评论**：自托管固定版本客户端，懒加载、独立错误状态，主题切换不丢失草稿。
 - **可访问性**：键盘焦点、跳转链接、减少动效、语义化状态提示和响应式布局。
 - **质量保障**：Prettier、`astro check`、Vitest + jsdom、GitHub Actions CI。
@@ -198,9 +198,12 @@ draft: false # true 时不会出现在列表、RSS、sitemap
 ### 图片与分享
 
 - Blog 正文图片托管在 S3 / CDN：`https://img.mvr.cc/blog/<Post>/...`，Markdown 中使用完整 URL；本地文章图片副本已移除，S3 是唯一源。
+- 新增或替换图片后运行 `pnpm images:size '图片的完整 HTTPS 地址'`（可传入多个地址），提交更新后的 `src/data/blog-images.json`。只有这条维护命令需要访问图片源，常规构建直接读尺寸清单。
+- Markdown 图片和手写 HTML 图片默认懒加载并异步解码。首屏图片用 `<img loading="eager" ...>`，只给最重要的首屏图片设置 `fetchpriority="high"`。未登记尺寸的图片仍会显示，已手写的宽高会保留。
+- 首页头像由 Astro 从 `public/images/avatar.png` 生成多档 WebP，原始 PNG 继续供友链使用。
 - Blog 正文图片和 Ech0 动态共用 `src/components/media/Lightbox.astro`。
 - 分享栏只有 X、邮件、分享卡片、复制链接。
-- 分享卡片由 Canvas 生成，包含标题、摘要、正文首图、日期和站点地址；宽 1080px，配色读取当前主题令牌（深色模式生成深色卡片），可下载或长按保存。
+- 点击生成时按需加载 `src/lib/share/` 中的 Canvas 绘制模块。卡片包含标题、摘要、正文首图、日期和站点地址；宽 1080px，配色读取当前主题令牌（深色模式生成深色卡片），可下载或长按保存。
 - 首图优先使用正文首图；跨域 CDN 图片需要返回 `Access-Control-Allow-Origin`，否则卡片自动降级为不含首图的版本。
 
 ## 音乐播放器（api-enhanced）
@@ -214,11 +217,13 @@ music: {
 },
 ```
 
-默认只在右下角显示「听歌」入口，点击后展开歌单面板（封面、曲目列表、随机播放、上一首/播放/下一首、音量、进度条、同步歌词）；收起面板后音乐继续播放。未点击前不会请求 API，也不自动播放。
+宽屏在右下角显示「听歌」，76rem 及以下将音乐按钮放在页头主题开关旁。点击后展开歌单面板（封面、曲目列表、随机播放、上一首/播放/下一首、音量、进度条、同步歌词）；收起面板后音乐继续播放。未点击前不会请求 API，也不自动播放。
 
 播放器依赖 Astro `ClientRouter` 和 `transition:persist` 保持同一个 `<audio>` 元素，在同一站内切换页面时音乐不会中断。歌单/歌曲信息会缓存到 `localStorage`（24 小时），歌词缓存 7 天；再次访问时不会重复请求歌单。只有首次加载不自动播放，若跳转前正在播放，进入新页面后会自动续播。
 
-文章 frontmatter 的 `music` 会覆盖全站歌单，并在文章右下角默认显示现有封面按钮样式：
+音频播放地址只在内存中缓存，最长 5 分钟。接口提供 `expi` 时提前 30 秒失效，媒体加载失败时立即失效。正在播放的音频不受缓存到期影响，下次播放时按需获取新地址。
+
+文章 frontmatter 的 `music` 会覆盖全站歌单，并在对应位置显示封面按钮。以下写法均可使用。
 
 ```yaml
 music: https://music.163.com/song?id=123456
@@ -239,7 +244,7 @@ PUBLIC_NETEASE_API_BASE=https://ncm.mvr.cc
 
 - 站点为 HTTPS 时 API 地址也必须是 HTTPS。
 - 浏览器需要能跨域访问 api-enhanced；服务端 `CORS_ALLOW_ORIGIN` 需包含站点域名。
-- VIP、无音源或接口风控时显示「该歌曲暂不可播放」，不影响正文。
+- 切歌时先获取新地址，成功后才切换曲目和进度。无音源时提示对应歌名，保留原曲播放状态，可重试。
 - 音频地址会从 `http:` 升级为 `https:`；请只播放有权使用的音乐。
 - 未配置 `music.playlist` 且文章没有 `music` 时，播放器完全不输出。
 - 跨页连续播放依赖 ClientRouter；新增页面脚本时必须在 `astro:page-load` 后重新初始化，或使用幂等守卫，避免导航后交互失效。
@@ -249,6 +254,7 @@ PUBLIC_NETEASE_API_BASE=https://ncm.mvr.cc
 评论后端：`https://tk.mvr.cc`（EdgeOne Makers + 自定义域名）。客户端固定在 `public/vendor/twikoo/twikoo-2.0.17.all.min.js`，不使用第三方 CDN。
 
 - 评论区距离视口 400px 内才开始加载；加载中、空评论、脚本失败、超时、内部错误都有独立状态。
+- 离开文章时停止评论区观察和计时，忽略已经过期的初始化结果。
 - 评论 path 固定为 `/blog/<slug>`，同一篇文章线程稳定。
 - 样式在 `src/styles/comments.css`，只用 `.comments-shell .twikoo` 前缀覆盖，不 fork 上游。
 
@@ -287,13 +293,20 @@ pnpm preview
 
 - 请求带 `credentials: 'omit'`，10 秒超时；按时间倒序、按 id 去重，默认展示 10 条。
 - 加载中、空 Feed、网络失败、超时、解析失败都有独立状态和重试入口。
-- Feed HTML 先经 DOMPurify 白名单清洗；script、style、iframe、事件属性和非 http(s) 链接都会被移除。
+- Feed HTML 走原生 Sanitizer API 白名单清洗（浏览器缺失时才加载 DOMPurify）；script、style、iframe、事件属性和非 http(s) 链接都会被移除。
 - 内部链接和图片升级为 HTTPS；图片使用懒加载和 `referrerpolicy="no-referrer"`，加载失败自动移除但保留正文。
+- 离开页面时取消 Feed 请求和轮播监听。Feed 先去重、排序和截断，再逐条清洗展示内容。
 - 图片按数量重排：1 张单图、2–4 张横向轮播、5 张以上 3 列宫格；超过 9 张时第 9 格显示剩余数量并链接回原站。
 - 多个标签从正文抽出，横向排列在正文下方。
 - 外链统一 `target="_blank"` + `rel="noopener noreferrer nofollow ugc"`。
 
-配置在 `src/config/site.ts` 的 `ech0`：`feedUrl`、`siteUrl`、`maxItems`、`requestTimeoutMs`。
+列表根据显示宽度和像素密度选择 WebP 预览，灯箱使用原图。
+
+- `img.mvr.cc/ech0/images/` 下无查询参数的常规图片使用图床实时缩放。其他来源保留原始地址。
+- 对 Ech0 本机存储的图片，可运行 `pnpm images:ech0` 增量生成最近 10 条动态的预览。将 `public/images/ech0/` 和 `src/data/ech0-thumbnails.json` 一起提交。该命令独立于构建，尚未生成预览的新图片直接显示原图。
+- 预览失败时重试一次原图。原图也失败时按剩余图片重排，更新轮播页码，保留正文和原站入口。
+
+`src/config/site.ts` 的 `ech0` 包含 `feedUrl`、`siteUrl`、`maxItems`、`requestTimeoutMs`。
 
 如果 Ech0 关闭 CORS，`/ech0` 会显示失败状态和原站入口，不影响其它页面。不要通过关闭浏览器安全策略解决；可改为服务端代理或直接展示 Ech0 原站。
 
@@ -307,13 +320,14 @@ pnpm preview
 ## 视觉与主题
 
 - 颜色以中性灰阶 + 纸白 / 近黑为底，暖橙只用于手绘；区块刻线与 hover 点缀使用一组 `--accent-*` 令牌。
-- 全站 60rem 内容栏；首页经历为 44rem 窄栏；项目页在 60rem 内用「预览 + 说明」两列；文章正文 40rem，带右侧目录时使用 40rem + 12rem 双栏。
+- 全站 60rem 内容栏；首页经历为 44rem 窄栏；项目页根据屏幕宽度显示一到三列卡片；文章正文 40rem，带右侧目录时使用 40rem + 12rem 双栏。
 - 区块用细线和行式列表分隔；项目页用细边书签卡片，预览为 4:3，hover 只做 1px 抬升与轻阴影。
-- 文章目录是右侧 12rem 的细线树状列表，顶部一条橙色阅读进度条，当前节用橙条和序号标出。
+- 文章目录是右侧 12rem 的细线树状列表，顶部一条橙色阅读进度条，当前节用橙条和序号标出。脚本会在滚动结束和正文尺寸变化后校准位置，无脚本时支持 `:target-current` 的浏览器可原生高亮。
 - 音乐面板顶部有三色刻线（暖橙 / 靛蓝 / 松绿）和暖色正在播放区，播放、进度、曲目高亮统一用暖橙。
 - 首页名字使用自托管的 **Great Vibes**（SIL OFL，来自 `@fontsource/great-vibes`，只加载 latin 400 子集），许可证见 `public/fonts/GreatVibes-LICENSE.txt`。
 - 主题顺序固定为 **自动 → 白天 → 黑夜**；首屏由 `ThemeInit` 写回 `data-theme`，无 JS 时跟随系统。
-- 开屏点阵约 1 秒，同一会话只播放一次；`prefers-reduced-motion: reduce` 时直接跳过。
+- 首页在 40rem 及以下将签名与头像并排，仅在文章列表中展示最新文章。页头在 36rem 及以下分两行，页面为锚点统一预留页头高度。
+- 点阵开屏只在首页播放，约 0.8 秒。每个会话最多播放一次，启用减少动效时跳过。
 - 手绘 `Doodle.astro` 提供 `underline / squiggle / arrow / arrow-left / arrow-down / asterisk / star / circle / ring / bracket / divider`，按需取用，不要每个标题都挂装饰。
 
 ## 质量与维护
@@ -325,7 +339,7 @@ pnpm test
 pnpm build
 ```
 
-当前测试覆盖 Ech0 解析/清洗、Markdown 扩展转换和网易云链接解析。CI 与本地使用同一组命令；发布前至少跑一次完整链。
+测试覆盖 Ech0 解析、图片降级、Markdown 扩展、文章图片、分享卡片排版、网易云链接解析、地址缓存和切歌状态。CI 与本地使用同一组命令；发布前至少跑一次完整链。
 
 ## 字体与许可
 
