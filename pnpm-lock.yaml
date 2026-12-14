@@ -188,6 +188,9 @@ importers:
       dompurify:
         specifier: ^3.4.17
         version: 3.4.17
+      rehype-raw:
+        specifier: 7.0.0
+        version: 7.0.0
       remark-directive:
         specifier: ^4.0.0
         version: 4.0.0
@@ -207,6 +210,9 @@ importers:
       remark-parse:
         specifier: ^11.0.0
         version: 11.0.0
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@24.19.2)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -2818,8 +2824,7 @@ snapshots:
 
   '@fontsource/great-vibes@5.3.0': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
     optionalDependencies:
@@ -4762,7 +4767,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.5
       '@img/sharp-win32-x64': 0.35.5
       '@types/node': 24.19.2
-    optional: true
 
   shiki@4.6.0:
     dependencies:

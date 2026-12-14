@@ -3,6 +3,8 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import remarkDirective from 'remark-directive';
+import rehypeRaw from 'rehype-raw';
+import { rehypeBlogImages } from './src/lib/rehype-blog-images.mjs';
 import { remarkMarkdownExtras } from './src/lib/remark-markdown-extras.mjs';
 
 /**
@@ -21,6 +23,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkDirective, remarkMarkdownExtras],
+      rehypePlugins: [rehypeRaw, rehypeBlogImages],
     }),
     shikiConfig: {
       // 双主题：正文用 CSS 令牌切换，代码块跟随站点明暗
