@@ -8,13 +8,13 @@ import { projects } from '../data/projects';
 
 <BaseLayout
   title="项目"
-  description={`${projects.length} 个正在维护的项目：桌面客户端、自托管服务与 RSS 工具。`}
+  description={`我在维护的 ${projects.length} 个项目，涵盖桌面客户端、鸿蒙应用、自托管服务和 RSS 工具。`}
 >
   <div class="container page projects-page">
     <PageHeader
       eyebrow="Projects"
       title="项目"
-      lead="四个一直在维护的小东西：两个桌面客户端、一个自托管服务，和一个 RSS 工具。"
+      lead="我在电脑和鸿蒙手机上用的几个小工具，还有自托管服务和 RSS 订阅。"
       accent="blue"
     />
 
@@ -84,9 +84,7 @@ import { projects } from '../data/projects';
           </span>
           <span class="project-card__more-text">
             <span class="project-card__more-title">还有几个实验</span>
-            <span class="project-card__more-note">
-              Nexthrum、Voxi、powguard 之外的零碎项目都在 GitHub。
-            </span>
+            <span class="project-card__more-note"> 其他小项目和实验都放在 GitHub 上。 </span>
           </span>
           <span class="project-card__more-link">GitHub ↗</span>
         </a>
@@ -310,9 +308,8 @@ import { projects } from '../data/projects';
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    /* 平板 2 列时「更多」占满一行；桌面 3 列时正好补齐第二行 */
     .project-card--more {
-      grid-column: span 2;
+      grid-column: 1 / -1;
     }
 
     .project-card__more {

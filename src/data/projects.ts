@@ -1,12 +1,15 @@
 /**
  * 项目列表与预览图。
  * 预览来源：Nexthrum 仓库 docs/images、Voxi 本机设置窗口、powguard 管理面板登录页、
- * 煎蛋 RSS 线上订阅页。更新时替换 src/assets/projects/*.png：
+ * 煎蛋 RSS 线上订阅页、HappyRun 仓库 docs/screenshots、GDUT-Helper 仓库 logo.png。
+ * 更新时替换 src/assets/projects/*.png：
  * 统一保持 4:3，卡片里不做二次裁切。
  */
 import type { ImageMetadata } from 'astro';
 import nexthrumPreview from '../assets/projects/nexthrum.png';
 import voxiPreview from '../assets/projects/voxi.png';
+import happyRunPreview from '../assets/projects/happyrun.png';
+import gdutHelperPreview from '../assets/projects/gdut-helper.png';
 import powguardPreview from '../assets/projects/powguard.png';
 import jandanPreview from '../assets/projects/jandan-rss.png';
 
@@ -68,6 +71,38 @@ export const projects: Project[] = [
     ],
     preview: voxiPreview,
     previewAlt: 'Voxi 设置窗口里的模型来源与优先级列表',
+  },
+  {
+    slug: 'happyrun',
+    name: 'HappyRun',
+    status: 'v1.0.4',
+    tagline: '用蓝牙控制 Cera+ 咖啡机，管理咖啡豆库存，记录每天喝的咖啡。',
+    tech: ['ArkTS', 'ArkUI', 'BLE'],
+    accent: 'warm',
+    meta: 'HarmonyOS NEXT',
+    primaryUrl: 'https://github.com/sseaan/HappyRun',
+    links: [
+      { label: '源码', href: 'https://github.com/sseaan/HappyRun' },
+      { label: '下载', href: 'https://github.com/sseaan/HappyRun/releases' },
+    ],
+    preview: happyRunPreview,
+    previewAlt: 'HappyRun 的豆仓、咖啡豆详情和饮咖日历',
+  },
+  {
+    slug: 'gdut-helper',
+    name: 'GDUT-Helper',
+    status: 'v1.2.0',
+    tagline: '面向广东工业大学学生的工大助手，支持离线课表、成绩查询和馆藏检索。',
+    tech: ['ArkTS', 'ArkUI', 'RDB'],
+    accent: 'red',
+    meta: 'HarmonyOS NEXT',
+    primaryUrl: 'https://github.com/sseaan/GDUT-Helper',
+    links: [
+      { label: '源码', href: 'https://github.com/sseaan/GDUT-Helper' },
+      { label: '下载', href: 'https://github.com/sseaan/GDUT-Helper/releases' },
+    ],
+    preview: gdutHelperPreview,
+    previewAlt: '工大助手应用图标，戴着学士帽的红色机器人',
   },
   {
     slug: 'powguard',
