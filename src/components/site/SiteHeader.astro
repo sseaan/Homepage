@@ -35,6 +35,7 @@ const isActive = (href: string) =>
 
     <div class="site-header__actions">
       <ThemeControl />
+      <slot />
     </div>
   </div>
 </header>
@@ -44,16 +45,24 @@ const isActive = (href: string) =>
     position: sticky;
     top: 0;
     z-index: 50;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  /* 模糊只作用于底层，避免改变桌面固定播放器的定位容器。 */
+  .site-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background: color-mix(in srgb, var(--header-bg) 86%, transparent);
     backdrop-filter: blur(14px) saturate(1.1);
-    border-bottom: 1px solid var(--color-border);
   }
 
   .site-header__inner {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    min-height: var(--header-height);
+    min-height: var(--header-row-height);
   }
 
   .brand {
@@ -177,3 +186,24 @@ const isActive = (href: string) =>
     }
   }
 </style>
+
+<script>
+  // CSS 负责首次锚点定位，实际高度随字体缩放、换行和客户端导航同步。
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry?.target.isConnected) {
+      document.documentElement.style.setProperty(
+        '--header-height',
+        `${entry.borderBoxSize[0].blockSize}px`,
+      );
+    }
+  });
+
+  const observeHeader = () => {
+    observer.disconnect();
+    const header = document.querySelector('.site-header');
+    if (header) observer.observe(header, { box: 'border-box' });
+  };
+
+  observeHeader();
+  document.addEventListener('astro:after-swap', observeHeader);
+</script>

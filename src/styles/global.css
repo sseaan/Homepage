@@ -466,17 +466,19 @@ a.row__title:hover {
   align-items: center;
   gap: 0.35em;
   font-size: var(--text-sm);
-  text-decoration: none;
   color: var(--color-text);
-  border-bottom: 1px solid var(--color-border-strong);
-  padding-bottom: 1px;
+  /* 原生下划线：用 text-decoration-* 而不是 border-bottom 假下划线 */
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
   transition:
-    border-color var(--motion-fast) var(--ease-out),
+    text-decoration-color var(--motion-fast) var(--ease-out),
     color var(--motion-fast) var(--ease-out);
 }
 
 .text-link:hover {
-  border-color: var(--doodle-accent);
+  text-decoration-color: var(--doodle-accent);
 }
 
 .btn {
@@ -680,10 +682,6 @@ a.row__title:hover {
   color: var(--color-text);
 }
 
-.prose :where(h2, h3) {
-  scroll-margin-top: calc(var(--header-height) + var(--space-4));
-}
-
 .prose :where(ul, ol) {
   padding-left: 1.35em;
 }
@@ -739,34 +737,22 @@ a.row__title:hover {
   color: inherit;
 }
 
-/* Shiki 双主题（github-light / github-dark） */
+/* Shiki 双主题（github-light / github-dark）：
+   颜色令牌由 inline 样式给出，light-dark() 按 color-scheme 选一套，不再重复整块深色覆盖 */
 .prose :where(pre.astro-code),
 .prose :where(pre.astro-code) :where(span) {
   color: var(--shiki-light);
 }
 
+@supports (color: light-dark(white, black)) {
+  .prose :where(pre.astro-code),
+  .prose :where(pre.astro-code) :where(span) {
+    color: light-dark(var(--shiki-light), var(--shiki-dark));
+  }
+}
+
 .prose :where(pre.astro-code) {
   /* Shiki 以内联样式写入背景色，这里统一回站点令牌 */
-  background-color: var(--color-surface-soft) !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .prose :where(pre.astro-code),
-  :root:not([data-theme='light']) .prose :where(pre.astro-code) :where(span) {
-    color: var(--shiki-dark);
-  }
-
-  :root:not([data-theme='light']) .prose :where(pre.astro-code) {
-    background-color: var(--color-surface-soft) !important;
-  }
-}
-
-:root[data-theme='dark'] .prose :where(pre.astro-code),
-:root[data-theme='dark'] .prose :where(pre.astro-code) :where(span) {
-  color: var(--shiki-dark);
-}
-
-:root[data-theme='dark'] .prose :where(pre.astro-code) {
   background-color: var(--color-surface-soft) !important;
 }
 
@@ -788,6 +774,7 @@ a.row__title:hover {
 }
 
 .prose :where(img) {
+  height: auto;
   border-radius: var(--radius-card);
   border: 1px solid var(--color-border);
 }

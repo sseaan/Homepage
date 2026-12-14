@@ -1,161 +1,186 @@
 /*
  * 颜色令牌：纸白 / 墨黑为底，暖橙只用于手绘批注；纯色底确保内容优先。
  *
- * :root 提供白天配色（也是禁用 JS 时的安全底色）；
- * 没有 data-theme 时跟随系统；显式 light 时系统深色不生效。
+ * 每种颜色只写一次：下面成对的 *-light / *-dark 就是同一个令牌的两种取值。
+ * 主题令牌用 light-dark() 按 color-scheme 派发，三态开关只切换 color-scheme，
+ * 不再重复声明整块深色配色。
+ *
+ * 兜底：不支持 light-dark() 的浏览器（Chrome < 123 / Safari < 17.5 / Firefox < 120）
+ * 停留在白天配色——配色可读、布局不坏，只是不提供深色。等 light-dark() 进入
+ * Baseline 广泛可用后，删掉下面的兜底声明即可。
  */
 
 :root {
-  color-scheme: light;
+  /* 支持明暗两套；没有显式覆盖时跟随系统 */
+  color-scheme: light dark;
 
-  --color-bg: #faf7f0;
-  --color-bg-soft: #f4efe5;
-  --color-surface: #fffdf7;
-  --color-surface-soft: #f2ecdf;
+  /* ---- 原始色值：相邻两行是同一个令牌的明 / 暗取值 ---- */
+  --color-bg-light: #faf7f0;
+  --color-bg-dark: #0d0d0c;
+  --color-bg-soft-light: #f4efe5;
+  --color-bg-soft-dark: #121211;
+  --color-surface-light: #fffdf7;
+  --color-surface-dark: #0d0d0c;
+  --color-surface-soft-light: #f2ecdf;
+  --color-surface-soft-dark: #171715;
+  --color-text-light: #1e1b17;
+  --color-text-dark: #ededeb;
+  --color-text-soft-light: #494239;
+  --color-text-soft-dark: #c7c7c2;
+  --color-muted-light: #72695f;
+  --color-muted-dark: #9a9a94;
+  /* 日期、目录和状态小字也需要在柔和底色上达到 4.5:1。 */
+  --color-faint-light: var(--color-muted-light);
+  --color-faint-dark: #82827d;
+  --color-border-light: #ded5c7;
+  --color-border-dark: #2a2a27;
+  --color-border-strong-light: #b5a894;
+  --color-border-strong-dark: #4c4c46;
+  --color-veil-light: color-mix(in srgb, var(--color-text-light) 4%, transparent);
+  --color-veil-dark: color-mix(in srgb, var(--color-text-dark) 6%, transparent);
+  --color-accent-light: #171717;
+  --color-accent-dark: #ededeb;
+  --color-accent-soft-light: #f2f2ef;
+  --color-accent-soft-dark: #1c1c1a;
+  --color-focus-light: #2563eb;
+  --color-focus-dark: #86aaff;
+  --color-success-light: #2f6f45;
+  --color-success-dark: #86c29a;
+  --color-warning-light: #8a5a12;
+  --color-warning-dark: #dcb173;
+  --color-danger-light: #a33a33;
+  --color-danger-dark: #e8998f;
+  --color-code-border-light: #e8e8e4;
+  --color-code-border-dark: #262624;
+  --doodle-stroke-light: #1e1b17;
+  --doodle-stroke-dark: #e6e6e1;
+  --doodle-stroke-soft-light: #8e8377;
+  --doodle-stroke-soft-dark: #8a8a84;
+  --doodle-accent-light: #ae4f0c;
+  --doodle-accent-dark: #e9a06a;
+  --accent-warm-light: #b4491a;
+  --accent-warm-dark: #e9a06a;
+  --accent-blue-light: #2f4d80;
+  --accent-blue-dark: #93b4e6;
+  --accent-green-light: #35604a;
+  --accent-green-dark: #8dbfa4;
+  --accent-violet-light: #6a4680;
+  --accent-violet-dark: #c0a4d8;
+  --accent-red-light: #a63a30;
+  --accent-red-dark: #e8998f;
+  --accent-marker-light: #f2d585;
+  --accent-marker-dark: #5c4a20;
+  --dot-1-light: #1e1b17;
+  --dot-1-dark: #ededeb;
+  --dot-2-light: #57534e;
+  --dot-2-dark: #a8a29e;
+  --dot-3-light: #ae4f0c;
+  --dot-3-dark: #e9a06a;
+  --dot-4-light: #a8a29e;
+  --dot-4-dark: #6f6f6a;
+  --dot-5-light: #3f3f3c;
+  --dot-5-dark: #d6d3cd;
+  --header-bg-light: rgba(250, 247, 240, 0.92);
+  --header-bg-dark: rgba(13, 13, 12, 0.9);
 
-  --color-text: #1e1b17;
-  --color-text-soft: #494239;
-  --color-muted: #72695f;
-  --color-faint: #92877b;
-  --color-border: #ded5c7;
-  --color-border-strong: #b5a894;
-  /* 中性淡底：hover 与轻量块面，不带色相 */
-  --color-veil: color-mix(in srgb, var(--color-text) 4%, transparent);
+  /* light-dark() 只接受 <color>，所以阴影拆成“几何 + 可切换的颜色” */
+  --shadow-color-soft: rgba(30, 27, 23, 0.05);
+  --shadow-color-lift: rgba(30, 27, 23, 0.32);
+  --shadow-soft: 0 1px 2px var(--shadow-color-soft);
+  --shadow-lift: 0 10px 28px -18px var(--shadow-color-lift);
 
-  --color-accent: #171717;
-  --color-accent-soft: #f2f2ef;
-  --color-focus: #2563eb;
-
-  --color-success: #2f6f45;
-  --color-warning: #8a5a12;
-  --color-danger: #a33a33;
-
-  /* 代码块背景由 Shiki 的 --shiki-light-bg 提供 */
-  --color-code-border: #e8e8e4;
-
-  --doodle-stroke: #1e1b17;
-  --doodle-stroke-soft: #8e8377;
-  --doodle-accent: #ae4f0c;
-
-  /* 点缀色：只用于区块刻线、hover 细节与高亮，不铺大面积 */
-  --accent-warm: #b4491a;
-  --accent-blue: #2f4d80;
-  --accent-green: #35604a;
-  --accent-violet: #6a4680;
-  --accent-red: #a63a30;
-  --accent-marker: #f2d585;
-
-  /* 开屏点阵：中性灰阶 + 一点暖色 */
-  --dot-1: #1e1b17;
-  --dot-2: #57534e;
-  --dot-3: #ae4f0c;
-  --dot-4: #a8a29e;
-  --dot-5: #3f3f3c;
-
-  --shadow-soft: 0 1px 2px rgba(30, 27, 23, 0.05);
-  --shadow-lift: 0 10px 28px -18px rgba(30, 27, 23, 0.32);
-
-  --header-bg: rgba(250, 247, 240, 0.92);
+  /* ---- 兜底令牌：不支持 light-dark() 时取白天配色 ---- */
+  --color-bg: var(--color-bg-light);
+  --color-bg-soft: var(--color-bg-soft-light);
+  --color-surface: var(--color-surface-light);
+  --color-surface-soft: var(--color-surface-soft-light);
+  --color-text: var(--color-text-light);
+  --color-text-soft: var(--color-text-soft-light);
+  --color-muted: var(--color-muted-light);
+  --color-faint: var(--color-faint-light);
+  --color-border: var(--color-border-light);
+  --color-border-strong: var(--color-border-strong-light);
+  --color-veil: var(--color-veil-light);
+  --color-accent: var(--color-accent-light);
+  --color-accent-soft: var(--color-accent-soft-light);
+  --color-focus: var(--color-focus-light);
+  --color-success: var(--color-success-light);
+  --color-warning: var(--color-warning-light);
+  --color-danger: var(--color-danger-light);
+  --color-code-border: var(--color-code-border-light);
+  --doodle-stroke: var(--doodle-stroke-light);
+  --doodle-stroke-soft: var(--doodle-stroke-soft-light);
+  --doodle-accent: var(--doodle-accent-light);
+  --accent-warm: var(--accent-warm-light);
+  --accent-blue: var(--accent-blue-light);
+  --accent-green: var(--accent-green-light);
+  --accent-violet: var(--accent-violet-light);
+  --accent-red: var(--accent-red-light);
+  --accent-marker: var(--accent-marker-light);
+  --dot-1: var(--dot-1-light);
+  --dot-2: var(--dot-2-light);
+  --dot-3: var(--dot-3-light);
+  --dot-4: var(--dot-4-light);
+  --dot-5: var(--dot-5-light);
+  --shadow-soft: 0 1px 2px var(--shadow-color-soft);
+  --shadow-lift: 0 10px 28px -18px var(--shadow-color-lift);
+  --header-bg: var(--header-bg-light);
 }
 
-/* 系统深色：仅在用户没有明确选择浅色时生效 */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-
-    --color-bg: #0d0d0c;
-    --color-bg-soft: #121211;
-    --color-surface: #0d0d0c;
-    --color-surface-soft: #171715;
-
-    --color-text: #ededeb;
-    --color-text-soft: #c7c7c2;
-    --color-muted: #9a9a94;
-    --color-faint: #6f6f6a;
-    --color-border: #2a2a27;
-    --color-border-strong: #4c4c46;
-    --color-veil: color-mix(in srgb, var(--color-text) 6%, transparent);
-
-    --color-accent: #ededeb;
-    --color-accent-soft: #1c1c1a;
-    --color-focus: #86aaff;
-
-    --color-success: #86c29a;
-    --color-warning: #dcb173;
-    --color-danger: #e8998f;
-
-    --color-code-border: #262624;
-
-    --doodle-stroke: #e6e6e1;
-    --doodle-stroke-soft: #8a8a84;
-    --doodle-accent: #e9a06a;
-
-    --accent-warm: #e9a06a;
-    --accent-blue: #93b4e6;
-    --accent-green: #8dbfa4;
-    --accent-violet: #c0a4d8;
-    --accent-red: #e8998f;
-    --accent-marker: #5c4a20;
-
-    --dot-1: #ededeb;
-    --dot-2: #a8a29e;
-    --dot-3: #e9a06a;
-    --dot-4: #6f6f6a;
-    --dot-5: #d6d3cd;
-
-    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --shadow-lift: 0 10px 30px -20px rgba(0, 0, 0, 0.8);
-
-    --header-bg: rgba(13, 13, 12, 0.9);
+@supports (color: light-dark(white, black)) {
+  :root {
+    --color-bg: light-dark(var(--color-bg-light), var(--color-bg-dark));
+    --color-bg-soft: light-dark(var(--color-bg-soft-light), var(--color-bg-soft-dark));
+    --color-surface: light-dark(var(--color-surface-light), var(--color-surface-dark));
+    --color-surface-soft: light-dark(
+      var(--color-surface-soft-light),
+      var(--color-surface-soft-dark)
+    );
+    --color-text: light-dark(var(--color-text-light), var(--color-text-dark));
+    --color-text-soft: light-dark(var(--color-text-soft-light), var(--color-text-soft-dark));
+    --color-muted: light-dark(var(--color-muted-light), var(--color-muted-dark));
+    --color-faint: light-dark(var(--color-faint-light), var(--color-faint-dark));
+    --color-border: light-dark(var(--color-border-light), var(--color-border-dark));
+    --color-border-strong: light-dark(
+      var(--color-border-strong-light),
+      var(--color-border-strong-dark)
+    );
+    --color-veil: light-dark(var(--color-veil-light), var(--color-veil-dark));
+    --color-accent: light-dark(var(--color-accent-light), var(--color-accent-dark));
+    --color-accent-soft: light-dark(var(--color-accent-soft-light), var(--color-accent-soft-dark));
+    --color-focus: light-dark(var(--color-focus-light), var(--color-focus-dark));
+    --color-success: light-dark(var(--color-success-light), var(--color-success-dark));
+    --color-warning: light-dark(var(--color-warning-light), var(--color-warning-dark));
+    --color-danger: light-dark(var(--color-danger-light), var(--color-danger-dark));
+    --color-code-border: light-dark(var(--color-code-border-light), var(--color-code-border-dark));
+    --doodle-stroke: light-dark(var(--doodle-stroke-light), var(--doodle-stroke-dark));
+    --doodle-stroke-soft: light-dark(
+      var(--doodle-stroke-soft-light),
+      var(--doodle-stroke-soft-dark)
+    );
+    --doodle-accent: light-dark(var(--doodle-accent-light), var(--doodle-accent-dark));
+    --accent-warm: light-dark(var(--accent-warm-light), var(--accent-warm-dark));
+    --accent-blue: light-dark(var(--accent-blue-light), var(--accent-blue-dark));
+    --accent-green: light-dark(var(--accent-green-light), var(--accent-green-dark));
+    --accent-violet: light-dark(var(--accent-violet-light), var(--accent-violet-dark));
+    --accent-red: light-dark(var(--accent-red-light), var(--accent-red-dark));
+    --accent-marker: light-dark(var(--accent-marker-light), var(--accent-marker-dark));
+    --dot-1: light-dark(var(--dot-1-light), var(--dot-1-dark));
+    --dot-2: light-dark(var(--dot-2-light), var(--dot-2-dark));
+    --dot-3: light-dark(var(--dot-3-light), var(--dot-3-dark));
+    --dot-4: light-dark(var(--dot-4-light), var(--dot-4-dark));
+    --dot-5: light-dark(var(--dot-5-light), var(--dot-5-dark));
+    --header-bg: light-dark(var(--header-bg-light), var(--header-bg-dark));
+    --shadow-color-soft: light-dark(rgba(30, 27, 23, 0.05), rgba(0, 0, 0, 0.5));
+    --shadow-color-lift: light-dark(rgba(30, 27, 23, 0.32), rgba(0, 0, 0, 0.8));
   }
 }
 
-/* 用户明确选择黑夜 */
+/* 三态开关：只切换 color-scheme，令牌自动跟随 */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
-
-  --color-bg: #0d0d0c;
-  --color-bg-soft: #121211;
-  --color-surface: #0d0d0c;
-  --color-surface-soft: #171715;
-
-  --color-text: #ededeb;
-  --color-text-soft: #c7c7c2;
-  --color-muted: #9a9a94;
-  --color-faint: #6f6f6a;
-  --color-border: #2a2a27;
-  --color-border-strong: #4c4c46;
-  --color-veil: color-mix(in srgb, var(--color-text) 6%, transparent);
-
-  --color-accent: #ededeb;
-  --color-accent-soft: #1c1c1a;
-  --color-focus: #86aaff;
-
-  --color-success: #86c29a;
-  --color-warning: #dcb173;
-  --color-danger: #e8998f;
-
-  --color-code-border: #262624;
-
-  --doodle-stroke: #e6e6e1;
-  --doodle-stroke-soft: #8a8a84;
-  --doodle-accent: #e9a06a;
-
-  --accent-warm: #e9a06a;
-  --accent-blue: #93b4e6;
-  --accent-green: #8dbfa4;
-  --accent-violet: #c0a4d8;
-  --accent-red: #e8998f;
-  --accent-marker: #5c4a20;
-
-  --dot-1: #ededeb;
-  --dot-2: #a8a29e;
-  --dot-3: #e9a06a;
-  --dot-4: #6f6f6a;
-  --dot-5: #d6d3cd;
-
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-lift: 0 10px 30px -20px rgba(0, 0, 0, 0.8);
-
-  --header-bg: rgba(13, 13, 12, 0.9);
 }

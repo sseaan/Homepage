@@ -147,12 +147,14 @@ const hasFilings = Boolean(footer.icp || footer.police);
 
   .site-footer__filings a {
     color: var(--color-faint);
-    text-decoration: none;
-    border-bottom: 1px solid var(--color-border-strong);
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
   }
 
   .site-footer__filings a:hover {
     color: var(--color-text);
-    border-bottom-color: var(--color-text);
+    text-decoration-color: var(--color-text);
   }
 </style>

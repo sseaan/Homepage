@@ -1,5 +1,6 @@
 ---
 import '@fontsource/great-vibes/latin-400.css';
+import greatVibesWoff2 from '@fontsource/great-vibes/files/great-vibes-latin-400-normal.woff2?url';
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageNav from '../components/site/PageNav.astro';
@@ -19,6 +20,8 @@ const latestPosts = allPosts.slice(0, 3);
 ---
 
 <BaseLayout>
+  <!-- 首页大标题用 Great Vibes，字体是首屏 LCP 资源，提前拉取 -->
+  <link slot="head" rel="preload" href={greatVibesWoff2} as="font" type="font/woff2" crossorigin />
   <div class="container home-top">
     <section class="hero" id="intro" aria-labelledby="hero-name">
       <div class="hero__main">
@@ -216,7 +219,6 @@ const latestPosts = allPosts.slice(0, 3);
     gap: var(--space-7);
     margin-block: var(--space-3) var(--space-5);
     padding: clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 3.5vw, 3rem);
-    scroll-margin-top: calc(var(--header-height) + var(--space-4));
   }
 
   .hero__main,
@@ -316,7 +318,7 @@ const latestPosts = allPosts.slice(0, 3);
 
   .hero__role-label {
     color: var(--doodle-accent);
-    font-size: 9px;
+    font-size: 0.625rem;
     letter-spacing: 0.08em;
   }
 
@@ -443,8 +445,14 @@ const latestPosts = allPosts.slice(0, 3);
   .home-latest a {
     position: relative;
     color: var(--color-text);
-    text-decoration: none;
-    border-bottom: 1px solid var(--color-border-strong);
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  .home-latest a:hover {
+    text-decoration-color: var(--color-text);
   }
 
   .home-latest a::after {
@@ -459,10 +467,6 @@ const latestPosts = allPosts.slice(0, 3);
 
   .home-latest a:hover::after {
     transform: translate(2px, -2px);
-  }
-
-  .home-latest a:hover {
-    border-bottom-color: var(--color-text);
   }
 
   .writing__more {
@@ -538,17 +542,64 @@ const latestPosts = allPosts.slice(0, 3);
     }
 
     .hero {
-      margin-top: var(--space-2);
+      margin-block: var(--space-2) var(--space-4);
+      padding: var(--space-4) 0;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-3);
+      align-items: center;
+    }
+
+    .hero__main {
+      display: contents;
+    }
+
+    .hero__main > * {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+
+    .hero__main > .hero__eyebrow,
+    .hero__main > .hero__name {
+      grid-column: 1;
+    }
+
+    .hero__name {
+      margin-left: var(--space-3);
+    }
+
+    .hero__side {
+      grid-area: 1 / 2 / 3 / 3;
+      margin-inline: var(--space-3);
+      padding-top: 0;
+    }
+
+    .hero__portrait {
+      width: clamp(4rem, 20vw, 5rem);
+    }
+
+    :global(.hero__ring) {
+      width: 125%;
+    }
+
+    .hero__lead {
+      font-size: clamp(1rem, 0.875rem + 1.3vw, 1.25rem);
+      text-wrap: balance;
+    }
+
+    .hero__detail {
+      font-size: var(--text-base);
     }
 
     .hero__circle {
       inset: -0.32em -0.3em;
     }
 
+    .home-latest {
+      display: none;
+    }
+
     .home-foot {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-3);
+      padding-block: var(--space-2);
     }
   }
 </style>

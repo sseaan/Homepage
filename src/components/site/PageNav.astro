@@ -55,6 +55,21 @@ const { sections, label = '页内导航' } = Astro.props;
       background-color var(--motion-fast) var(--ease-out);
   }
 
+  @media (max-width: 40rem) {
+    .page-nav {
+      width: 100%;
+    }
+
+    .page-nav ul {
+      justify-content: space-between;
+      gap: var(--space-1);
+    }
+
+    .page-nav a {
+      font-size: var(--text-sm);
+    }
+  }
+
   .page-nav a:hover,
   .page-nav a:focus-visible {
     color: var(--section-accent, var(--color-text));

@@ -1,3 +1,4 @@
+import portrait from '../../public/images/avatar.png';
 import type { IconName } from '../components/icons/paths';
 
 /**
@@ -80,7 +81,7 @@ export const siteConfig = {
   author: {
     name: 'Sean',
     email: 'i@ssean.cn' as string | null,
-    avatar: '/images/avatar.png' as string | null,
+    avatar: portrait as ImageMetadata | string | null,
     avatarAlt: 'Sean 的头像',
   },
 

@@ -36,6 +36,7 @@ const {
   pageMusic = null,
 } = Astro.props;
 
+const isHome = Astro.url.pathname === '/';
 const pageTitle = title
   ? `${title} · ${siteConfig.name}`
   : `${siteConfig.name} · ${siteConfig.tagline}`;
@@ -46,6 +47,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? siteConfig.url).href
 <html lang={siteConfig.locale}>
   <head>
     <meta charset="utf-8" />
+    <!-- 让浏览器在首次绘制前就知道本站支持明暗两套配色，避免白闪 -->
+    <meta name="color-scheme" content="light dark" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
@@ -74,22 +77,24 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? siteConfig.url).href
     <link rel="sitemap" href="/sitemap-index.xml" />
 
     <ThemeInit />
-    <SplashInit />
+    {isHome && <SplashInit />}
     <ClientRouter />
+    <slot name="head" />
   </head>
   <body data-page-music={pageMusic || undefined}>
     <a class="skip-link" href="#main">跳到主要内容</a>
-    <DotSplash />
-    <SiteHeader />
+    {isHome && <DotSplash />}
+    <SiteHeader>
+      <MusicPlayer
+        globalSource={siteConfig.music.playlist}
+        pageMusic={pageMusic}
+        label={siteConfig.music.label}
+      />
+    </SiteHeader>
     <main id="main" tabindex="-1">
       <slot />
     </main>
     <SiteFooter />
-    <MusicPlayer
-      globalSource={siteConfig.music.playlist}
-      pageMusic={pageMusic}
-      label={siteConfig.music.label}
-    />
     <Lightbox />
     <MarkdownEnhance />
   </body>

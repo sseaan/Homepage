@@ -3,6 +3,7 @@
  * 头像：配置了 siteConfig.author.avatar 就显示图片，
  * 否则显示内置的手绘机器人占位（跟站点线稿风格一致）。
  */
+import { Image } from 'astro:assets';
 import { siteConfig } from '../../config/site';
 
 interface Props {
@@ -19,7 +20,19 @@ const avatar = siteConfig.author.avatar;
 
 <span class:list={['avatar', `avatar--${shape}`, className]} style={`--avatar-size:${size}`}>
   {
-    avatar ? (
+    avatar && typeof avatar !== 'string' ? (
+      <Image
+        class="avatar__image"
+        src={avatar}
+        alt={siteConfig.author.avatarAlt}
+        widths={[144, 208, 272, 416, 512]}
+        sizes="(max-width: 52rem) 8.5rem, 13rem"
+        format="webp"
+        quality={85}
+        loading="eager"
+        decoding="async"
+      />
+    ) : avatar ? (
       <img
         class="avatar__image"
         src={avatar}
