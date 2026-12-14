@@ -13,7 +13,7 @@ export const formatDate = (date: Date) => dateFormatter.format(date);
 export const isoDate = (date: Date) => date.toISOString();
 
 export const sortByDateDesc = (posts: BlogPost[]): BlogPost[] =>
-  [...posts].sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+  posts.toSorted((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
 /** 粗估阅读时长：中文按 400 字/分钟，西文按 220 词/分钟 */
 export const readingMinutes = (body?: string) => {

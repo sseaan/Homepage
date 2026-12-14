@@ -95,7 +95,7 @@ const level = Astro.props.level ?? 0;
   }
 
   /* 当前节所在的顶层分组一起加深，方便定位 */
-  .toc__item:has(a.is-active) > a {
+  .toc__item:has(a:is(:target-current, [aria-current='location'])) > a {
     color: var(--color-text);
   }
 
@@ -120,12 +120,12 @@ const level = Astro.props.level ?? 0;
     transform: scaleY(0.45);
   }
 
-  .toc__item > a.is-active {
+  .toc__item > a:is(:target-current, [aria-current='location']) {
     color: var(--color-text);
     font-weight: 600;
   }
 
-  .toc__item > a.is-active::before {
+  .toc__item > a:is(:target-current, [aria-current='location'])::before {
     transform: scaleY(1);
   }
 
@@ -141,7 +141,7 @@ const level = Astro.props.level ?? 0;
     letter-spacing: 0.04em;
   }
 
-  .toc__item > a.is-active .toc__index {
+  .toc__item > a:is(:target-current, [aria-current='location']) .toc__index {
     color: var(--doodle-accent);
   }
 
