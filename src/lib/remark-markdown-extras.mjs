@@ -40,7 +40,7 @@ const makeSummary = (children) => ({
   children: children.length > 0 ? children : [{ type: 'text', value: '展开查看' }],
 });
 
-const transformDirectives = (node) => {
+const transformDirectives = (node, source) => {
   if (!node.children) return;
 
   for (let index = 0; index < node.children.length; index += 1) {
@@ -87,62 +87,97 @@ const transformDirectives = (node) => {
       }
     }
 
-    if (child.type === 'textDirective' && child.name === 'spoiler') {
-      child.data = {
-        hName: 'span',
-        hProperties: {
-          className: ['spoiler'],
-          'data-spoiler': '',
-          tabIndex: 0,
-          role: 'button',
-          'aria-expanded': 'false',
-          'aria-label': '显示隐藏内容',
-        },
-      };
+    if (child.type === 'textDirective') {
+      if (child.name === 'spoiler') {
+        child.data = {
+          hName: 'span',
+          hProperties: {
+            className: ['spoiler'],
+            'data-spoiler': '',
+            tabIndex: 0,
+            role: 'button',
+            'aria-expanded': 'false',
+            'aria-label': '显示隐藏内容',
+          },
+        };
+      } else {
+        const start = child.position?.start?.offset;
+        const end = child.position?.end?.offset;
+        const raw =
+          source && Number.isInteger(start) && Number.isInteger(end)
+            ? source.slice(start, end)
+            : `:${child.name}`;
+        node.children[index] = { type: 'text', value: raw, position: child.position };
+        continue;
+      }
     }
 
-    transformDirectives(child);
+    transformDirectives(child, source);
   }
 };
 
 const transformHighlights = (node) => {
   if (!node.children) return;
 
+  for (const child of node.children) {
+    if (child.type === 'text') continue;
+    if (child.type === 'textDirective' && child.name !== 'spoiler') continue;
+    transformHighlights(child);
+  }
+
+  if (!node.children.some((child) => child.type === 'text' && child.value.includes('=='))) return;
+
   const next = [];
+  let open = -1;
 
   for (const child of node.children) {
-    if (child.type !== 'text' || !child.value.includes('==')) {
+    if (child.type !== 'text') {
+      if (child.type === 'break' && open !== -1) {
+        next.splice(open, 0, { type: 'text', value: '==' });
+        open = -1;
+      }
       next.push(child);
-      transformHighlights(child);
       continue;
     }
 
-    const pattern = /==([^=\n]+?)==/g;
-    let lastIndex = 0;
-    let match;
-
-    while ((match = pattern.exec(child.value))) {
-      if (match.index > lastIndex) {
-        next.push({ type: 'text', value: child.value.slice(lastIndex, match.index) });
-      }
-
-      next.push({
-        type: 'emphasis',
-        data: { hName: 'mark' },
-        children: [{ type: 'text', value: match[1] }],
-      });
-      lastIndex = pattern.lastIndex;
+    if (open === -1 && !child.value.includes('==')) {
+      next.push(child);
+      continue;
     }
 
-    if (lastIndex < child.value.length) {
-      next.push({ type: 'text', value: child.value.slice(lastIndex) });
+    for (const token of child.value.split(/(==|=|\n)/)) {
+      if (!token) continue;
+
+      if (token === '==') {
+        if (open === -1) {
+          open = next.length;
+        } else {
+          const content = next.splice(open);
+          if (content.length > 0) {
+            next.push({ type: 'emphasis', data: { hName: 'mark' }, children: content });
+          } else {
+            next.push({ type: 'text', value: '====' });
+          }
+          open = -1;
+        }
+      } else if (token === '=' || token === '\n') {
+        if (open !== -1) {
+          next.splice(open, 0, { type: 'text', value: '==' });
+          open = -1;
+        }
+        next.push({ type: 'text', value: token });
+      } else {
+        next.push({ type: 'text', value: token });
+      }
     }
   }
 
+  if (open !== -1) next.splice(open, 0, { type: 'text', value: '==' });
   node.children = next;
 };
 
-export const remarkMarkdownExtras = () => (tree) => {
-  transformDirectives(tree);
+export const remarkMarkdownExtras = () => (tree, file) => {
+  const source = file?.toString?.();
   transformHighlights(tree);
+  transformDirectives(tree, source);
 };

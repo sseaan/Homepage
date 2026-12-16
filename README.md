@@ -179,14 +179,14 @@ draft: false # true 时不会出现在列表、RSS、sitemap
 | -------------------------------- | ------------------------------------------------ |
 | `:::note[标题] ... :::`          | 提示块，支持 `note` / `tip` / `info` / `warning` |
 | `{icon=✨}` / `data-icon="none"` | 自定义或隐藏提示块图标                           |
-| `==文字==`                       | 高亮                                             |
+| `==文字==`                       | 高亮，可包含 `**粗体**`                          |
 | `:spoiler[文字]`                 | 行内剧透，点击显示                               |
 | `:::spoiler ... :::`             | 整段剧透                                         |
 | `:::details[标题]{open} ... :::` | 折叠内容，可默认展开                             |
 | `<figure>` + `<figcaption>`      | 带图注的图片                                     |
 | `<ul class="gallery cols-2">`    | 两列/三列画廊，灯箱同组切换                      |
 
-代码块会自动加语言、行数、行号和复制按钮；外链自动在新标签页打开。完整示例和可直接复制的写法见仓库内草稿 [`markdown-guide.md`](./src/content/blog/markdown-guide.md)（`draft: true`，不在线上发布）。
+代码块会自动加语言、行数、行号和复制按钮；外链自动在新标签页打开。`7:2`、`3.5:2.5` 等普通比分直接书写，无需转义。完整示例和可直接复制的写法见仓库内草稿 [`markdown-guide.md`](./src/content/blog/markdown-guide.md)（`draft: true`，不在线上发布）。
 
 实现位置：
 

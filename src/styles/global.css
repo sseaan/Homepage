@@ -670,7 +670,7 @@ a.row__title:hover {
   flex: none;
   padding: 0.08em 0.3em;
   border: 1px solid var(--color-border-strong);
-  color: var(--doodle-accent);
+  color: var(--accent-warm);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.5;
@@ -683,7 +683,7 @@ a.row__title:hover {
 }
 
 .prose :where(ul, ol) {
-  padding-left: 1.35em;
+  padding-left: 1.4em;
 }
 
 .prose :where(li + li) {
@@ -691,7 +691,24 @@ a.row__title:hover {
 }
 
 .prose :where(li)::marker {
-  color: var(--color-faint);
+  color: var(--color-muted);
+}
+
+.prose :where(ul > li)::marker {
+  color: var(--accent-warm);
+}
+
+.prose :where(ol > li)::marker {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.prose :where(li > ul, li > ol) {
+  margin-top: var(--space-2);
+}
+
+.prose :where(li > p + p) {
+  margin-top: var(--space-2);
 }
 
 .prose :where(strong) {
@@ -700,9 +717,11 @@ a.row__title:hover {
 }
 
 .prose :where(blockquote) {
-  padding-left: var(--space-4);
-  border-left: 2px solid var(--doodle-accent);
-  color: var(--color-muted);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--accent-warm);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-bg-soft);
+  color: var(--color-text-soft);
 }
 
 .prose :where(blockquote > * + *) {
@@ -760,17 +779,38 @@ a.row__title:hover {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .prose :where(th, td) {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
   text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
 }
 
 .prose :where(th) {
+  border-top: 1px solid var(--color-border-strong);
+  border-bottom-color: var(--color-border-strong);
+  background: var(--color-bg-soft);
   font-weight: 600;
   color: var(--color-text);
+  word-break: keep-all;
+}
+
+.prose :where(tbody tr:hover) {
+  background: var(--color-veil);
+}
+
+.prose :where(tbody tr:last-child td) {
+  border-bottom-color: var(--color-border-strong);
+}
+
+@media (max-width: 40rem) {
+  .prose :where(th, td) {
+    padding-inline: var(--space-2);
+  }
 }
 
 .prose :where(img) {
@@ -830,7 +870,7 @@ a.row__title:hover {
 }
 
 .prose :where(a):hover {
-  color: var(--doodle-accent);
+  color: var(--accent-warm);
   text-decoration-color: currentColor;
 }
 
