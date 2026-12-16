@@ -55,6 +55,12 @@ export const friendLinks: FriendLink[] = [
     avatar: 'https://blog.ciraos.top/api/f/GlTn/1793077979925.avif',
     description: '风带来了故事的种子，时间使其发芽。',
   },
+  {
+    name: 'dayDream.',
+    url: 'https://dr-blog.top',
+    avatar: 'https://dr-blog.top/assets/images/images.jpg',
+    description: 'TURNING CHAOS INTO ALGORITHMS',
+  },
 ];
 
 /** 「交换友链」默认展开的说明 */
