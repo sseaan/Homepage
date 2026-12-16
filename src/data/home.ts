@@ -100,7 +100,7 @@ export const games: Game[] = [
   {
     name: '杯杯倒满 / Feed the Cups',
     platform: 'PC',
-    note: 'MBA 上最好的烹饪游戏（（',
+    note: 'MBA 上最好的烹饪游戏（',
     icon: 'cups',
   },
 ];

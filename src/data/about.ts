@@ -20,7 +20,7 @@ export interface LanguageSkill {
 
 export const aboutIntro = [
   '我是 Sean，也写作 Sseaan',
-  '我喜欢写点小工具：跨平台的 Gotify 客户端、语音输入小工具，以及这个用 Astro 搭起来的站点',
+  '平时喜欢写点自用的小工具，这个用 Astro 搭起来的站点就是自己写的😋',
   '不上课的时候会写手帐、收集文具，不然就玩点独游、绝区零。正在学习算法（打A应该不够实力）',
 ];
 
@@ -35,8 +35,8 @@ export const aboutSections = [
   {
     title: '这个站点',
     paragraphs: [
-      '站点用 Astro 静态生成，文章从旧的 Astro Blog 迁移过来；评论用 Twikoo，Ech0 动态在访问时直接读取公开 Feed。',
-      '设计上保持极简风和手绘元素，意图是尽量让内容本身成为主角。',
+      '站点用 Astro 静态生成，文章从旧的 Astro Blog 迁移过来；评论使用的是 Twikoo，Ech0 动态在访问时直接读取个人实例的公开 Feed。',
+      '设计上遵循的是极简风和手绘元素，意图是尽量让内容本身成为主角。',
     ],
   },
 ];
@@ -46,11 +46,10 @@ export const techGroups: TechGroup[] = [
     title: '语言',
     icon: 'languages',
     items: [
-      { name: 'Rust' },
-      { name: 'Go' },
-      { name: 'TypeScript' },
-      { name: 'Python' },
+      { name: 'TypeScript', note: '学习中' },
+      { name: 'Python', note: '学习中' },
       { name: 'C', note: '学习中' },
+      { name: 'C++', note: '学习中' },
     ],
   },
   {
@@ -61,7 +60,7 @@ export const techGroups: TechGroup[] = [
   {
     title: '客户端',
     icon: 'monitor',
-    items: [{ name: 'Tauri' }, { name: 'SwiftUI' }],
+    items: [{ name: 'Tauri' }, { name: 'SwiftUI' }, { name: 'ArkUI' }],
   },
   {
     title: '工具与服务',
@@ -72,7 +71,7 @@ export const techGroups: TechGroup[] = [
 
 /** 自然语言：用通用图标 + 文字，不用国旗作为唯一标识 */
 export const languageSkills: LanguageSkill[] = [
-  { name: '中文', level: '母语' },
+  { name: '中文', level: '母语，常用语' },
   { name: 'English', level: '技术阅读与写作' },
 ];
 
