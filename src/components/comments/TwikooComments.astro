@@ -101,6 +101,8 @@ const normalizedPath = commentPath.replace(/\/+$/, '') || '/';
     };
   };
 
+  let twikooStyle: HTMLStyleElement | null = null;
+
   const initComments = () => {
     const shell = document.querySelector<HTMLElement>('[data-comments]:not([data-comments-ready])');
     if (!shell) return;
@@ -192,7 +194,10 @@ const normalizedPath = commentPath.replace(/\/+$/, '') || '/';
         };
 
         const loadScript = (signal: AbortSignal): Promise<void> => {
-          if ((window as TwikooWindow).twikoo) return Promise.resolve();
+          if ((window as TwikooWindow).twikoo) {
+            if (twikooStyle && !twikooStyle.isConnected) document.head.append(twikooStyle);
+            return Promise.resolve();
+          }
           return new Promise<void>((resolve, reject) => {
             const script = document.createElement('script');
             const cancel = () => {
@@ -204,6 +209,7 @@ const normalizedPath = commentPath.replace(/\/+$/, '') || '/';
               'load',
               () => {
                 signal.removeEventListener('abort', cancel);
+                twikooStyle = document.head.querySelector<HTMLStyleElement>('style[data-twikoo]');
                 resolve();
               },
               { once: true, signal },

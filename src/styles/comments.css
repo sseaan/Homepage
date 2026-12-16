@@ -11,6 +11,7 @@
 
 .comments-shell {
   display: grid;
+  min-inline-size: 0;
   gap: var(--space-3);
   margin-top: var(--space-8);
   padding-top: var(--space-6);
@@ -40,6 +41,7 @@
 
 .comments-body {
   display: grid;
+  min-inline-size: 0;
   gap: var(--space-3);
 }
 
@@ -111,6 +113,7 @@
 
 .comments-mount {
   display: block;
+  min-inline-size: 0;
 }
 
 .comments-foot {
@@ -275,8 +278,9 @@
   border-top: 0;
 }
 
-.comments-shell .twikoo .tk-main {
-  min-width: 0;
+.comments-shell .twikoo .tk-main,
+.comments-shell .twikoo .tk-col {
+  min-inline-size: 0;
 }
 
 .comments-shell .twikoo .tk-row {
@@ -548,7 +552,7 @@
 }
 
 .comments-shell .twikoo .tk-row {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .comments-shell .twikoo .tk-meta-input {
@@ -561,6 +565,7 @@
 .comments-shell .twikoo .tk-meta-input .tk-input {
   flex: 1 1 11rem;
   width: auto;
+  min-inline-size: 0;
 }
 
 .comments-shell .twikoo .tk-meta-input .tk-input + .tk-input {
@@ -568,7 +573,7 @@
 }
 
 .comments-shell .twikoo .tk-input--group {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .comments-shell .twikoo .tk-input-group__prepend {
@@ -585,6 +590,7 @@
 }
 
 .comments-shell .twikoo .tk-input__inner {
+  min-inline-size: 0;
   height: 36px;
   padding: 0 0.7rem;
   border: 1px solid var(--color-border-strong);

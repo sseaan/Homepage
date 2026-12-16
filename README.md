@@ -266,6 +266,8 @@ PUBLIC_TWIKOO_ENV_ID=http://127.0.0.1:4323 pnpm build
 pnpm preview
 ```
 
+本地验收时，从文章加载评论 → 经 Blog 列表进入另一篇 → 前进/后退，核对评论输入、工具栏及列表布局，并确认评论 path 不变。
+
 <details>
 <summary><strong>重新部署 Twikoo 后端</strong></summary>
 
