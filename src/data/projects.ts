@@ -91,7 +91,7 @@ export const projects: Project[] = [
   {
     slug: 'gdut-helper',
     name: 'GDUT-Helper',
-    status: 'v1.2.0',
+    status: 'v1.2.2',
     tagline: '面向广东工业大学学生的工大助手，支持离线课表、成绩查询和馆藏检索。',
     tech: ['ArkTS', 'ArkUI', 'RDB'],
     accent: 'red',
