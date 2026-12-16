@@ -268,26 +268,6 @@ hr {
   padding-top: 0;
 }
 
-.row:not(.blog-row)::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 2px;
-  background: var(--color-border-strong);
-  transform: scaleY(0);
-  transform-origin: center;
-  transition: transform var(--motion-base) var(--ease-out);
-}
-
-.row:not(.blog-row):hover {
-  background: color-mix(in srgb, var(--section-accent, var(--color-text)) 7%, transparent);
-}
-
-.row:not(.blog-row):hover::before {
-  transform: scaleY(1);
-}
-
 .row__body {
   display: grid;
   gap: 0.15rem;

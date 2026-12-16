@@ -104,23 +104,7 @@ const latestPosts = allPosts.slice(0, 3);
       </div>
 
       <div class="hero__side">
-        <Doodle
-          variant="arrow"
-          width={54}
-          height={34}
-          strokeWidth={1.8}
-          class="doodle--ink doodle--draw hero__arrow"
-        />
-        <div class="hero__portrait">
-          <Doodle
-            variant="ring"
-            width={232}
-            height={232}
-            strokeWidth={1.15}
-            class="doodle--accent doodle--draw hero__ring"
-          />
-          <Avatar size="100%" shape="square" />
-        </div>
+        <Avatar size="100%" />
       </div>
     </section>
 
@@ -348,69 +332,8 @@ const latestPosts = allPosts.slice(0, 3);
     min-width: 0;
   }
 
-  :global(.hero__ring) {
-    position: absolute;
-    z-index: 0;
-    top: 50%;
-    left: 50%;
-    width: min(17rem, 135%);
-    max-width: none;
-    height: auto;
-    color: var(--doodle-accent);
-    opacity: 0.3;
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.hero__ring) {
-      animation: hero-ring-float 9s ease-in-out infinite;
-    }
-
-    @keyframes hero-ring-float {
-      0%,
-      100% {
-        transform: translate(-50%, -50%) rotate(-1.5deg);
-      }
-      50% {
-        transform: translate(-50%, calc(-50% - 6px)) rotate(1.5deg);
-      }
-    }
-  }
-
-  :global(.hero__arrow) {
-    position: absolute;
-    top: 2%;
-    left: -0.75rem;
-    transform: rotate(14deg);
-    opacity: 0.75;
-    pointer-events: none;
-  }
-
-  /* 头像只保留轻描边与一点暖色投影，让手绘圈线有呼吸空间。 */
-  .hero__portrait {
-    position: relative;
-    z-index: 1;
-    isolation: isolate;
-    width: 13rem;
-    max-width: 100%;
-    aspect-ratio: 1;
-    transition: transform var(--motion-base) var(--ease-out);
-  }
-
-  .hero__portrait:hover {
-    transform: scale(1.02);
-  }
-
-  .hero__portrait :global(.avatar) {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    border: 1px solid var(--color-border-strong);
-    border-radius: 2px;
-    background: var(--color-bg-soft);
-    box-shadow: 0 10px 24px -20px var(--color-text);
+  .hero__side :global(.avatar) {
+    width: min(13rem, 100%);
   }
 
   .home-foot {
@@ -482,30 +405,41 @@ const latestPosts = allPosts.slice(0, 3);
     border: 0;
     border-top: 1px solid var(--color-border);
     background: transparent;
-    transition: background-color var(--motion-fast) var(--ease-out);
   }
 
-  .home-writing > .row:hover {
-    transform: none;
-    border-left-color: transparent;
-    background: color-mix(in srgb, var(--section-accent, var(--color-text)) 7%, transparent);
+  .home-writing .row__title a {
+    color: var(--color-text);
+    text-decoration: none;
   }
 
-  .home-section .row::before {
-    display: none;
+  .home-writing .row__title a:focus-visible {
+    color: var(--accent-warm);
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 0.28em;
+  }
+
+  .home-writing > .row:has(.row__title a:focus-visible) .row__meta {
+    color: var(--color-muted);
+  }
+
+  @media (hover: hover) {
+    .home-writing > .row:hover .row__title a {
+      color: var(--accent-warm);
+      text-decoration: underline;
+      text-decoration-color: currentColor;
+      text-underline-offset: 0.28em;
+    }
+
+    .home-writing > .row:hover .row__meta {
+      color: var(--color-muted);
+    }
   }
 
   #experience .row__meta {
     padding: 0;
     border: 0;
     color: var(--color-faint);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero__portrait,
-    .home-writing > .row {
-      transition: none;
-    }
   }
 
   @media (max-width: 52rem) {
@@ -522,16 +456,8 @@ const latestPosts = allPosts.slice(0, 3);
       padding-top: var(--space-3);
     }
 
-    .hero__portrait {
+    .hero__side :global(.avatar) {
       width: 8.5rem;
-    }
-
-    :global(.hero__ring) {
-      width: 11rem;
-    }
-
-    :global(.hero__arrow) {
-      display: none;
     }
   }
 
@@ -573,12 +499,8 @@ const latestPosts = allPosts.slice(0, 3);
       padding-top: 0;
     }
 
-    .hero__portrait {
+    .hero__side :global(.avatar) {
       width: clamp(4rem, 20vw, 5rem);
-    }
-
-    :global(.hero__ring) {
-      width: 125%;
     }
 
     .hero__lead {
