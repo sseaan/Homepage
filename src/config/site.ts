@@ -97,6 +97,8 @@ export const siteConfig = {
   social: activeSocial,
 
   music: {
+    /** MetingAPI 完整入口地址 */
+    metingApi: 'https://api.injahow.cn/meting/',
     /**
      * 全局网易云歌单链接或纯数字歌单 ID；null 时不渲染全站播放器。
      * 文章 frontmatter 的 music 会覆盖这里的歌单。

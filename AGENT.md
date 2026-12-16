@@ -15,7 +15,7 @@
 - Ech0：公开动态 Feed，连接 `https://echo.ssean.cn`
 - About：完整介绍、技术栈、友链
 
-主站是 Astro SSG，不提供登录、CMS、数据库或 SSR API。Twikoo、Ech0 和 api-enhanced 都是浏览器端连接的外部服务；主站构建不依赖它们在线。
+主站是 Astro SSG，不提供登录、CMS、数据库或 SSR API。Twikoo、Ech0 和 MetingAPI 都是浏览器端连接的外部服务；主站构建不依赖它们在线。
 
 **这不是通用主题。** 站点信息、个人内容和视觉表达与作者绑定，不要为了“可复用”拆出与当前需求无关的抽象。
 
@@ -133,7 +133,7 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 - 摘要包含 **冒号+空格** 时必须用引号包住：`summary: "包含 draft: true 的说明"`。
 - `draft: true` 不生成页面，不进入列表、RSS、sitemap。
 - 文章 URL 固定为 `/blog/<文件名>`；改名会破坏评论线程和外部链接。
-- `music` 使用默认的 `https://ncm.mvr.cc` api-enhanced 服务；自建 API 时可通过 `PUBLIC_NETEASE_API_BASE` 覆盖。单曲支持纯数字 ID，歌单需使用歌单链接或 `playlist:<id>` 前缀。
+- `music` 使用默认的公开 MetingAPI 服务 `https://api.injahow.cn/meting/`，更换服务时可通过完整入口变量 `PUBLIC_METING_API` 覆盖。单曲支持纯数字 ID，歌单需使用歌单链接或 `playlist:<id>` 前缀。
 - `markdown-guide.md` 是长期保留的排版示例草稿（`draft: true`）：文件留在仓库，但不进入列表、RSS、sitemap 和线上页面。其他临时验收文章仍应在验收后删除。
 
 ### Markdown 扩展
@@ -212,19 +212,19 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 - 后端部署细节见 README；本地用 `pnpm mock:twikoo`，mock 只用于开发。
 - 不在仓库保存 Twikoo 管理凭据；评论数据备份在管理面板处理。
 
-### api-enhanced 音乐播放器
+### MetingAPI 音乐播放器
 
 - 全局歌单在 `src/config/site.ts` 的 `music.playlist`（网易云歌单链接或纯数字 ID）；null 时不渲染。
 - 宽屏显示右下角「听歌」入口，76rem 及以下在页头显示音乐按钮。点击后展开面板，收起后继续播放；未打开前不请求 API。面板含封面、曲目列表、随机、上一首/播放/下一首、音量、进度条和歌词。
 - 文章有 `music` 时隐藏全站入口，替换为文章自己的单曲/歌单，默认在同一位置显示封面按钮；歌单按顺序自动续播。
 - 页面上下文通过 `<body data-page-music="...">` 传给持久播放器；音乐根节点带 `transition:persist`，ClientRouter 导航时同一个 `<audio>` 元素被保留，因此跨页不中断。
 - 音乐根节点内的两种 UI（全局面板 + 文章封面）同时在 DOM 中，由 `data-mode` 切换；不要按页面条件决定是否渲染，否则持久化会失效。
-- 歌单/歌曲信息缓存到 `localStorage` 24 小时，歌词缓存 7 天；缓存键以 `site-music:` 开头。不要在未播放时预取 `/song/url`。
+- 歌单/歌曲信息缓存到 `localStorage` 24 小时，歌词缓存 7 天；缓存键以 `site-music:` 开头。未播放前不要预取音频资源。
 - 解析：`src/lib/netease.ts` 的 `parseNeteaseMusicSource` / `parseNeteaseLyrics`；纯数字默认单曲，歌单使用歌单链接或 `playlist:<id>`。
-- 接口：单曲 `/song/detail?ids=`，歌单 `/playlist/detail?id=` + `/playlist/track/all`，歌词 `/lyric?id=`；音频 `/song/url/v1?id=&level=exhigh`，失败回退 `standard` 和旧 `/song/url`。
+- 默认公开服务为 `https://api.injahow.cn/meting/`，通过 `PUBLIC_METING_API` 覆盖完整入口地址。通过 GET 请求单曲（`type=song`）或歌单（`type=playlist`），并传入 `server=netease` 和 `id`。直接使用响应中的 `url`、`pic`、`lrc` 链接。默认服务返回的链接不带签名，部分自建服务可能带签名，需保留。`name`、`artist`、`pic` 分别兼容 `title`、`author`、`cover`。
 - `src/lib/music/` 负责请求、存储、歌词、列表与切歌选择。新地址可用后才提交歌曲索引和历史，切源或暂停时取消旧请求的提交资格。
 - 客户端入口在 `src/lib/netease-player.ts`，组件在 `src/components/music/MusicPlayer.astro`；动态生成的曲目/歌词样式在 `src/styles/music.css`，不要改成 scoped。
-- HTTPS 站点要求 API 也是 HTTPS；CORS 由 api-enhanced 的 `CORS_ALLOW_ORIGIN` 配置。
+- HTTPS 站点要求 API 也是 HTTPS。默认服务无需登录或 Cookie，GET 返回 `Access-Control-Allow-Origin: *`。其 OPTIONS 预检返回 405，客户端请求不要添加会触发预检的自定义头，`credentials` 也不要设为 `include`。更换自建服务时同样要允许站点跨域 GET。
 - 不硬编码歌曲、不自动播放、不下载音频；只播放有授权的音乐。加载失败、VIP、无音源和音频错误都要有可见状态。
 
 ### ClientRouter 与页面脚本
@@ -245,11 +245,13 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 
 ## 8. 环境变量与部署
 
-| 变量                      | 作用                                      | 注意                                                          |
-| ------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
-| `SITE_URL`                | canonical / OG / RSS / sitemap 的绝对地址 | 生产建议显式设置，例如 `https://www.ssean.cn`，末尾不要 `/`   |
-| `PUBLIC_TWIKOO_ENV_ID`    | 覆盖 Twikoo 后端根地址                    | 公开地址；默认在 `src/config/site.ts`                         |
-| `PUBLIC_NETEASE_API_BASE` | api-enhanced 根地址                       | 公开地址；默认使用 `https://ncm.mvr.cc`，HTTPS 站点必须 HTTPS |
+| 变量                   | 作用                                      | 注意                                                                                    |
+| ---------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SITE_URL`             | canonical / OG / RSS / sitemap 的绝对地址 | 生产建议显式设置，例如 `https://www.ssean.cn`，末尾不要 `/`                             |
+| `PUBLIC_TWIKOO_ENV_ID` | 覆盖 Twikoo 后端根地址                    | 公开地址；默认在 `src/config/site.ts`                                                   |
+| `PUBLIC_METING_API`    | MetingAPI 入口完整地址                    | 公开地址，默认 `https://api.injahow.cn/meting/`，直接追加查询参数，HTTPS 站点必须 HTTPS |
+
+- 旧 api-enhanced 变量 `PUBLIC_NETEASE_API_BASE` 已移除，迁移时删除它并改用 `PUBLIC_METING_API`，通常直接使用默认地址即可。
 
 - 部署：EdgeOne Makers，Astro preset，`pnpm install --frozen-lockfile`，构建 `pnpm build`，输出 `dist`，Node `24.18.0`。EdgeOne 的 22.11 / 22.17 / 22.21 低于 Astro 7 的 22.23.4 最低要求，不要选择。
 - 主站和 Twikoo 后端分开部署；主站 push 不会更新评论后端。
@@ -311,7 +313,7 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 | 文章宽度 | 无目录页面也保持 40rem，避免分享栏/页头被拉到 60rem                                                         |
 | 分享栏   | 仅 X、邮件、分享卡片、复制链接                                                                              |
 | 分享卡片 | 1080px 宽，动态高度，图片内缩，顶部中心线对齐                                                               |
-| 音乐     | api-enhanced 可选；全局歌单入口默认折叠，文章 music 覆盖歌单并默认显示封面；ClientRouter + persist 跨页延续 |
+| 音乐     | MetingAPI 可选；全站歌单入口默认折叠展示，文章配置可覆盖歌单并默认显示封面；ClientRouter + persist 跨页延续 |
 | 跨页脚本 | ClientRouter 下脚本只执行一次；页面级初始化统一挂 `astro:page-load`，全局监听器只绑定一次                   |
 | Twikoo   | 固定客户端版本，自托管，懒加载；不改评论 path                                                               |
 | Ech0     | 客户端读取；原生 Sanitizer 优先、DOMPurify 按需加载；构建不依赖线上 Feed                                    |
@@ -326,7 +328,7 @@ music: https://music.163.com/song?id=... # 可选，歌曲或歌单
 ## 12. 当前状态
 
 - 阶段 0–5 已完成：工程、视觉、博客、Twikoo、Ech0、内容填充。
-- 博客已包含灯箱、分享卡片、Markdown 扩展、api-enhanced 全站歌单与文章音乐播放器（随机 / 音量 / 歌词 / 跨页连续播放 / 缓存）。
+- 博客已包含灯箱、分享卡片、Markdown 扩展、MetingAPI 全站歌单与文章音乐播放器（随机 / 音量 / 歌词 / 跨页连续播放 / 缓存）。
 - `markdown-guide.md` 作为长期保留的 Markdown 排版示例草稿，保持 `draft: true`，不公开发布。
 - 阶段 6 仍需在正式域名下完成 CORS/评论回归、CI 门禁、备份策略和桌面/移动端/无障碍/三主题全量验收。
 - 站点使用 EdgeOne Makers 部署；Twikoo 后端独立维护。

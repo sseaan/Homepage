@@ -1,31 +1,13 @@
 import type { NeteaseSource } from '../netease';
-import { createTrackUrlCache, type TrackUrl } from '../track-url-cache';
 import { readStorage, writeStorage } from './storage';
-
-interface ApiArtist {
-  name?: string;
-}
-
-interface ApiSong {
-  id?: number | string;
-  name?: string;
-  ar?: ApiArtist[];
-  artists?: ApiArtist[];
-  al?: { picUrl?: string };
-  album?: { picUrl?: string };
-}
-
-interface ApiPlaylist {
-  name?: string;
-  coverImgUrl?: string;
-  tracks?: ApiSong[];
-}
 
 export interface Track {
   id: string;
   name: string;
   artist: string;
   cover: string;
+  url: string;
+  lrc: string;
 }
 
 export interface Collection {
@@ -34,42 +16,49 @@ export interface Collection {
   tracks: Track[];
 }
 
-const COLLECTION_CACHE_PREFIX = 'site-music:collection:v1:';
+const COLLECTION_CACHE_PREFIX = 'site-music:collection:v2:';
 const COLLECTION_TTL = 24 * 60 * 60 * 1000;
-const joinUrl = (base: string, path: string) => `${base.replace(/\/+$/, '')}${path}`;
-
-// HTTPS 站点上把 http 资源升级，本地 http 预览则保持原协议
-const secureUrl = (value: string) =>
-  window.location.protocol === 'https:' ? value.replace(/^http:/, 'https:') : value;
-
-export const sizedCover = (url: string, size: number): string => {
-  if (!url) return '';
-  const secure = secureUrl(url);
-  return `${secure}${secure.includes('?') ? '&' : '?'}param=${size}y${size}`;
-};
 
 export const sourceKey = (source: NeteaseSource) => `${source.type}:${source.id}`;
 
-const fetchJson = async <T>(url: string): Promise<T | null> => {
+const collectionKey = (apiBase: string, source: NeteaseSource) =>
+  `${COLLECTION_CACHE_PREFIX}${apiBase}:${sourceKey(source)}`;
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+const resourceUrl = (value: unknown, base: URL): string => {
+  const raw = text(value);
+  if (!raw) return '';
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
+    const url = new URL(raw, base);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    if (window.location.protocol === 'https:') url.protocol = 'https:';
+    return url.href;
   } catch {
-    return null;
+    return '';
   }
 };
 
-const mapTrack = (song: ApiSong): Track => {
-  const artists = song.ar ?? song.artists ?? [];
+const mapTrack = (value: unknown, base: URL, fallbackId: string): Track | null => {
+  if (!value || typeof value !== 'object') return null;
+  const song = value as Record<string, unknown>;
+  const name = text(song.name) || text(song.title);
+  const url = resourceUrl(song.url, base);
+  const lrc = resourceUrl(song.lrc, base);
+  if (!name && !url) return null;
+
+  const id = typeof song.id === 'number' ? String(song.id) : text(song.id);
   return {
-    id: song.id === undefined || song.id === null ? '' : String(song.id),
-    name: song.name?.trim() || '未知曲目',
-    artist: artists
-      .map((artist) => artist.name?.trim())
-      .filter((name): name is string => Boolean(name))
-      .join(' / '),
-    cover: song.al?.picUrl ?? song.album?.picUrl ?? '',
+    id:
+      id ||
+      (url && new URL(url).searchParams.get('id')) ||
+      (lrc && new URL(lrc).searchParams.get('id')) ||
+      fallbackId,
+    name: name || '未知曲目',
+    artist: text(song.artist) || text(song.author),
+    cover: resourceUrl(song.pic, base) || resourceUrl(song.cover, base),
+    url,
+    lrc,
   };
 };
 
@@ -80,86 +69,58 @@ const isCollection = (value: unknown): value is Collection => {
     typeof candidate.name === 'string' &&
     typeof candidate.cover === 'string' &&
     Array.isArray(candidate.tracks) &&
+    candidate.tracks.length > 0 &&
     candidate.tracks.every(
       (track) =>
         track &&
-        typeof track === 'object' &&
         typeof track.id === 'string' &&
-        typeof track.name === 'string',
+        typeof track.name === 'string' &&
+        typeof track.artist === 'string' &&
+        typeof track.cover === 'string' &&
+        typeof track.url === 'string' &&
+        typeof track.lrc === 'string',
     )
   );
 };
 
-const loadCollection = async (apiBase: string, source: NeteaseSource): Promise<Collection> => {
-  if (source.type === 'song') {
-    const payload = await fetchJson<{ songs?: ApiSong[] }>(
-      joinUrl(apiBase, `/song/detail?ids=${source.id}`),
-    );
-    const song = payload?.songs?.[0];
-    if (!song) throw new Error('song');
-
-    const track = mapTrack(song);
-    if (!track.id) throw new Error('empty');
-    return { name: track.name, cover: track.cover, tracks: [track] };
-  }
-
-  const detail = await fetchJson<{ playlist?: ApiPlaylist }>(
-    joinUrl(apiBase, `/playlist/detail?id=${source.id}`),
-  );
-  const playlist = detail?.playlist;
-  if (!playlist) throw new Error('playlist');
-
-  let songs = Array.isArray(playlist.tracks) ? playlist.tracks : [];
-  const full = await fetchJson<{ songs?: ApiSong[] }>(
-    joinUrl(apiBase, `/playlist/track/all?id=${source.id}&limit=500&offset=0`),
-  );
-  if (full && Array.isArray(full.songs) && full.songs.length > 0) songs = full.songs;
-
-  const tracks = songs.map(mapTrack).filter((track) => track.id);
-  if (tracks.length === 0) throw new Error('empty');
-
-  return {
-    name: playlist.name?.trim() || '歌单',
-    cover: playlist.coverImgUrl ?? tracks[0]?.cover ?? '',
-    tracks,
-  };
-};
-
-export const readCollectionCache = (source: NeteaseSource): Collection | null => {
-  const cached = readStorage<Collection>(
-    `${COLLECTION_CACHE_PREFIX}${sourceKey(source)}`,
-    COLLECTION_TTL,
-  );
+export const readCollectionCache = (apiBase: string, source: NeteaseSource): Collection | null => {
+  const cached = readStorage<Collection>(collectionKey(apiBase, source), COLLECTION_TTL);
   return isCollection(cached) ? cached : null;
 };
 
 export const loadCollectionCached = async (
   apiBase: string,
   source: NeteaseSource,
+  forceRefresh = false,
 ): Promise<Collection> => {
-  const cached = readCollectionCache(source);
-  if (cached) return cached;
+  if (!forceRefresh) {
+    const cached = readCollectionCache(apiBase, source);
+    if (cached) return cached;
+  }
 
-  const value = await loadCollection(apiBase, source);
-  writeStorage(`${COLLECTION_CACHE_PREFIX}${sourceKey(source)}`, value);
-  return value;
-};
-
-export const createUrlCache = (apiBase: string) =>
-  createTrackUrlCache(async (id) => {
-    for (const path of [
-      `/song/url/v1?id=${id}&level=exhigh`,
-      `/song/url/v1?id=${id}&level=standard`,
-      `/song/url?id=${id}`,
-    ]) {
-      const payload = await fetchJson<{ data?: Partial<TrackUrl>[] }>(joinUrl(apiBase, path));
-      const source = payload?.data?.[0];
-      if (typeof source?.url === 'string' && source.url) {
-        return { url: secureUrl(source.url), expi: source.expi };
-      }
-    }
-    return null;
+  const endpoint = new URL(apiBase, window.location.href);
+  endpoint.searchParams.set('server', 'netease');
+  endpoint.searchParams.set('type', source.type);
+  endpoint.searchParams.set('id', source.id);
+  const response = await fetch(endpoint.href, {
+    signal: AbortSignal.timeout(12_000),
+    credentials: 'omit',
   });
+  if (!response.ok) throw new Error(source.type);
+  const payload: unknown = await response.json();
+  if (!Array.isArray(payload)) throw new Error(source.type);
 
-export const fetchLyrics = (apiBase: string, id: string) =>
-  fetchJson<{ lrc?: { lyric?: string } }>(joinUrl(apiBase, `/lyric?id=${id}`));
+  const tracks = payload
+    .map((song, index) => mapTrack(song, endpoint, `${sourceKey(source)}:${index}`))
+    .filter((track): track is Track => track !== null);
+  const first = tracks[0];
+  if (!first) throw new Error('empty');
+
+  const collection = {
+    name: source.type === 'song' ? first.name : `网易云音乐 · ${tracks.length} 首`,
+    cover: first.cover,
+    tracks,
+  };
+  writeStorage(collectionKey(apiBase, source), collection);
+  return collection;
+};

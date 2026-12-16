@@ -33,7 +33,7 @@
 - **Markdown 扩展**：提示块、`==高亮==`、行内/整段剧透、折叠、图注、画廊、任务列表、代码块语言/行号/复制按钮。
 - **共享图片灯箱**：Blog 与 Ech0 共用一套 `<dialog>`，支持同组切换、Esc 关闭、焦点回归和滚动锁定。
 - **文章分享**：X、邮件、生成分享卡片、复制链接；分享卡片是 1080px 宽的 PNG，可下载或长按保存。
-- **全站音乐**：可选接入 api-enhanced；通过「听歌」入口打开全局歌单，支持随机、音量、同步歌词与进度控制，并借助 ClientRouter 跨页继续播放；文章可用 frontmatter 覆盖为单曲/歌单并默认显示封面播放器。
+- **全站音乐**：可选接入 MetingAPI；通过「听歌」入口打开全局歌单，支持随机、音量、同步歌词与进度控制，并借助 ClientRouter 跨页继续播放；文章可用 frontmatter 覆盖为单曲/歌单并默认显示封面播放器。
 - **跨页无缝**：ClientRouter 导航保留主题、音乐播放器与播放进度；页面级脚本在导航后重新初始化，灯箱、评论、Ech0、目录和分享卡片不会失效。
 - **友链**：卡片显示站点图标，加载失败回退名称首字母；About 页提供本站友链信息、默认展开的交换说明和折叠的失效说明。
 - **Ech0 动态**：浏览器读取公开 Atom Feed，先经原生 Sanitizer API 白名单清洗（Safari 等才回退 DOMPurify），按图片数量自动切换单图、轮播和宫格。
@@ -98,13 +98,15 @@ EdgeOne 的自动部署由 push 触发；如果平台不等待 checks，建议�
 
 ### 环境变量
 
-| 变量                      | 何时需要            | 说明                                                                        |
-| ------------------------- | ------------------- | --------------------------------------------------------------------------- |
-| `SITE_URL`                | 生产环境建议设置    | canonical、Open Graph、RSS、sitemap 的绝对地址；默认 `https://www.ssean.cn` |
-| `PUBLIC_TWIKOO_ENV_ID`    | 需要覆盖评论后端时  | Twikoo 后端根地址；未设置时使用 `src/config/site.ts` 中的值                 |
-| `PUBLIC_NETEASE_API_BASE` | 需要覆盖音乐 API 时 | api-enhanced 根地址；默认使用 `https://ncm.mvr.cc`，必须允许浏览器跨域访问  |
+| 变量                   | 何时需要            | 说明                                                                                                  |
+| ---------------------- | ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `SITE_URL`             | 生产环境建议设置    | canonical、Open Graph、RSS、sitemap 的绝对地址；默认 `https://www.ssean.cn`                           |
+| `PUBLIC_TWIKOO_ENV_ID` | 需要覆盖评论后端时  | Twikoo 后端根地址；未设置时使用 `src/config/site.ts` 中的值                                           |
+| `PUBLIC_METING_API`    | 需要覆盖音乐 API 时 | MetingAPI 入口完整地址，默认 `https://api.injahow.cn/meting/`，直接追加查询参数，需允许浏览器跨域 GET |
 
-`PUBLIC_` 变量会进入浏览器构建产物，不要放密钥。Twikoo `envId` 和 api-enhanced 地址本身是公开地址。
+`PUBLIC_` 变量会进入浏览器构建产物，不要放密钥。Twikoo `envId` 和 MetingAPI 地址本身是公开地址。
+
+> 从旧版 api-enhanced 迁移时，删除 `PUBLIC_NETEASE_API_BASE` 并改用 `PUBLIC_METING_API` 即可，通常直接使用默认地址，无需自建音乐后端。
 
 ## 配置与入口
 
@@ -206,7 +208,7 @@ draft: false # true 时不会出现在列表、RSS、sitemap
 - 点击生成时按需加载 `src/lib/share/` 中的 Canvas 绘制模块。卡片包含标题、摘要、正文首图、日期和站点地址；宽 1080px，配色读取当前主题令牌（深色模式生成深色卡片），可下载或长按保存。
 - 首图优先使用正文首图；跨域 CDN 图片需要返回 `Access-Control-Allow-Origin`，否则卡片自动降级为不含首图的版本。
 
-## 音乐播放器（api-enhanced）
+## 音乐播放器（MetingAPI）
 
 全站播放器读取 `src/config/site.ts` 的 `music.playlist`：
 
@@ -221,8 +223,6 @@ music: {
 
 播放器依赖 Astro `ClientRouter` 和 `transition:persist` 保持同一个 `<audio>` 元素，在同一站内切换页面时音乐不会中断。歌单/歌曲信息会缓存到 `localStorage`（24 小时），歌词缓存 7 天；再次访问时不会重复请求歌单。只有首次加载不自动播放，若跳转前正在播放，进入新页面后会自动续播。
 
-音频播放地址只在内存中缓存，最长 5 分钟。接口提供 `expi` 时提前 30 秒失效，媒体加载失败时立即失效。正在播放的音频不受缓存到期影响，下次播放时按需获取新地址。
-
 文章 frontmatter 的 `music` 会覆盖全站歌单，并在对应位置显示封面按钮。以下写法均可使用。
 
 ```yaml
@@ -232,19 +232,19 @@ music: https://music.163.com/song?id=123456
 # music: https://music.163.com/playlist?id=18577886483 # 歌单链接
 ```
 
-默认使用 `https://ncm.mvr.cc`。如需接入自建 api-enhanced 服务，可在 `.env` 或部署平台覆盖 API 根地址：
+默认使用公开服务 `https://api.injahow.cn/meting/`。如需更换公开或自建服务，可在 `.env` 或部署平台用 `PUBLIC_METING_API` 覆盖完整入口地址，地址中不要包含查询参数。
 
 ```bash
-PUBLIC_NETEASE_API_BASE=https://ncm.mvr.cc
+PUBLIC_METING_API=https://api.injahow.cn/meting/
 ```
 
-歌曲详情走 `/song/detail?ids=`，歌单走 `/playlist/detail?id=` + `/playlist/track/all`；歌词走 `/lyric?id=`；音频优先 `/song/url/v1?id=&level=exhigh`，失败回退 `standard` 和旧 `/song/url`。
+播放器通过 GET 请求单曲（`type=song`）或歌单（`type=playlist`），并传入 `server=netease` 和 `id`。播放器直接使用响应中的 `url`、`pic`、`lrc` 链接。默认服务返回的链接不带签名，部分自建服务可能带签名。`name`、`artist`、`pic` 也分别兼容 `title`、`author`、`cover`。
 
 注意：
 
 - 站点为 HTTPS 时 API 地址也必须是 HTTPS。
-- 浏览器需要能跨域访问 api-enhanced；服务端 `CORS_ALLOW_ORIGIN` 需包含站点域名。
-- 切歌时先获取新地址，成功后才切换曲目和进度。无音源时提示对应歌名，保留原曲播放状态，可重试。
+- 浏览器需要能跨域 GET MetingAPI 地址。默认服务返回 `Access-Control-Allow-Origin: *`，不要添加会触发预检的自定义请求头，其 OPTIONS 预检返回 405。更换自建服务时同样需要允许站点跨域读取。
+- 切歌时，若列表中目标曲目没有可用的音频链接，播放器会尝试刷新列表。若仍未获取到链接，播放器会提示并保留原曲。切换后若音频加载失败，播放器会提示点击播放重试。
 - 音频地址会从 `http:` 升级为 `https:`；请只播放有权使用的音乐。
 - 未配置 `music.playlist` 且文章没有 `music` 时，播放器完全不输出。
 - 跨页连续播放依赖 ClientRouter；新增页面脚本时必须在 `astro:page-load` 后重新初始化，或使用幂等守卫，避免导航后交互失效。
@@ -348,10 +348,10 @@ pnpm build
 - 代码遵循仓库 [LICENSE](./LICENSE)，为 **GNU AGPL v3.0**。
 - 文章、图片和站点文案如无特别说明，版权归作者所有。
 - Great Vibes 使用 SIL Open Font License 1.1，许可证见 `public/fonts/GreatVibes-LICENSE.txt`。
-- Twikoo 客户端为 MIT；Ech0、api-enhanced、Astro、Lucide 等依赖遵循各自许可证。
+- Twikoo 客户端为 MIT；Ech0、Astro、Lucide 等依赖遵循各自许可证。
 
 ## 致谢
 
 - README 结构与主题表达参考 [cxro/astro-whono](https://github.com/cxro/astro-whono)。
 - 早期排版密度参考 [sn0w.fyi](https://sn0w.fyi/)。
-- 感谢 [Astro](https://astro.build/)、[Twikoo](https://github.com/twikoojs/twikoo)、[Ech0](https://github.com/lin-snow/Ech0)、[api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)、[Lucide](https://lucide.dev/) 和 [Fontsource](https://fontsource.org/)。
+- 感谢 [Astro](https://astro.build/)、[Twikoo](https://github.com/twikoojs/twikoo)、[Ech0](https://github.com/lin-snow/Ech0)、[Lucide](https://lucide.dev/) 和 [Fontsource](https://fontsource.org/)。

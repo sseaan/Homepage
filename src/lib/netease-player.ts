@@ -1,9 +1,7 @@
 import { formatDuration, parseNeteaseMusicSource, type NeteaseSource } from './netease';
 import {
-  createUrlCache,
   loadCollectionCached,
   readCollectionCache,
-  sizedCover,
   sourceKey,
   type Collection,
   type Track,
@@ -27,7 +25,7 @@ const VOLUME_KEY = 'site-music:volume';
 const MUTED_KEY = 'site-music:muted';
 
 const setupPlayer = (root: HTMLElement) => {
-  const apiBase = (root.dataset.apiBase ?? '').replace(/\/+$/, '');
+  const apiBase = root.dataset.apiBase ?? '';
   const query = <T extends Element>(selector: string) => root.querySelector<T>(selector);
 
   const audio = query<HTMLAudioElement>('[data-music-audio]');
@@ -125,13 +123,12 @@ const setupPlayer = (root: HTMLElement) => {
     url: string,
   ) => {
     if (!image) return;
-    const sized = sizedCover(url, 320);
-    if (!sized) {
+    if (!url) {
       image.hidden = true;
       if (placeholder) placeholder.hidden = false;
       return;
     }
-    image.src = sized;
+    image.src = url;
     image.alt = '';
     image.hidden = false;
     if (placeholder) placeholder.hidden = true;
@@ -236,9 +233,8 @@ const setupPlayer = (root: HTMLElement) => {
     const track = currentTrack();
     if (!track || !collection) return;
 
-    const cover = track.cover || collection.cover;
-    setImage(panelCover, panelPlaceholder, cover);
-    setImage(coverImage, coverPlaceholder, cover);
+    setImage(panelCover, panelPlaceholder, track.cover);
+    setImage(coverImage, coverPlaceholder, track.cover);
 
     if (songName) songName.textContent = track.name;
     if (artistName) artistName.textContent = track.artist || '未知艺术家';
@@ -282,8 +278,6 @@ const setupPlayer = (root: HTMLElement) => {
     });
   };
 
-  const urlCache = createUrlCache(apiBase);
-
   const resetProgress = () => {
     if (progress) {
       progress.value = '0';
@@ -300,16 +294,21 @@ const setupPlayer = (root: HTMLElement) => {
 
   const playIndex = async (
     index: number,
-    options: { reportError?: boolean; seek?: number | null; history?: number[] } = {},
+    options: { reportError?: boolean; history?: number[] } = {},
   ) => {
     const track = collection?.tracks[index];
     if (!track) return;
 
     const request = selection.begin(index);
     setError(null);
-    const url = await urlCache.get(track.id).catch(() => null);
+    if (!track.url && activeSource) {
+      const refreshed = await loadCollectionCached(apiBase, activeSource, true).catch(() => null);
+      if (!request.current()) return;
+      // 只补回目标曲目的地址，避免歌单顺序变化影响当前播放和历史。
+      track.url = refreshed?.tracks.find((item) => item.id === track.id)?.url ?? '';
+    }
     if (!request.finish()) return;
-    if (!url) {
+    if (!track.url) {
       markUnavailable(index);
       if (audio.paused) root.dataset.state = 'error';
       setError(`《${track.name}》暂不可播放`);
@@ -323,17 +322,16 @@ const setupPlayer = (root: HTMLElement) => {
       .querySelector<HTMLElement>(`[data-music-track="${index}"]`)
       ?.classList.remove('is-unavailable');
 
-    if (audio.dataset.trackId !== track.id || audio.getAttribute('src') !== url) {
+    if (audio.dataset.trackId !== track.id || audio.getAttribute('src') !== track.url) {
       audio.pause();
       resetProgress();
-      audio.src = url;
+      audio.src = track.url;
       audio.dataset.trackId = track.id;
       audio.load();
     }
 
-    if (pendingSeek && pendingSeek.index !== index) pendingSeek = null;
-    const seek = options.seek ?? (pendingSeek?.index === index ? pendingSeek.time : null);
-    if (pendingSeek?.index === index) pendingSeek = null;
+    const seek = pendingSeek?.index === index ? pendingSeek.time : null;
+    pendingSeek = null;
     if (typeof seek === 'number' && Number.isFinite(seek)) {
       const applySeek = () => {
         if (!request.current()) return;
@@ -349,7 +347,7 @@ const setupPlayer = (root: HTMLElement) => {
     try {
       await audio.play();
     } catch {
-      if (!request.current()) return;
+      if (!request.current() || !track.url) return;
       if (options.reportError) {
         root.dataset.state = 'error';
         setError('播放失败，请稍后重试');
@@ -383,26 +381,7 @@ const setupPlayer = (root: HTMLElement) => {
       if (!collection || page !== document.body || root.dataset.dismissed === 'true') return;
     }
 
-    const track = currentTrack();
-    if (!track) return;
-
-    const sameTrack = audio.dataset.trackId === track.id;
-    if (!sameTrack || !urlCache.isFresh(track.id)) {
-      await playIndex(currentIndex, {
-        reportError: true,
-        seek: sameTrack ? (audio.ended ? 0 : audio.currentTime) : undefined,
-      });
-      return;
-    }
-
-    if (audio.ended) audio.currentTime = 0;
-    try {
-      setError(null);
-      await audio.play();
-    } catch {
-      root.dataset.state = 'error';
-      setError('播放失败，请稍后重试');
-    }
+    await playIndex(currentIndex, { reportError: true });
   };
 
   const syncProgress = () => {
@@ -528,7 +507,7 @@ const setupPlayer = (root: HTMLElement) => {
     if (shouldPlay) {
       await playIndex(currentIndex);
     } else {
-      // 不自动播放时不要预取音频地址；等用户点击播放再请求
+      // 等用户点击播放再加载音频。
       audio.dataset.trackId = '';
       resetProgress();
       updateTrackUI();
@@ -570,7 +549,7 @@ const setupPlayer = (root: HTMLElement) => {
     }
 
     const resume = booted && !audio.paused;
-    const cached = readCollectionCache(pageSource);
+    const cached = readCollectionCache(apiBase, pageSource);
 
     const panelOpen = root.dataset.open === 'true';
 
@@ -660,12 +639,14 @@ const setupPlayer = (root: HTMLElement) => {
     }
   });
   audio.addEventListener('error', () => {
-    const id = audio.dataset.trackId;
-    if (!id) return;
-    urlCache.invalidate(id);
+    const track = currentTrack();
+    if (!track || audio.dataset.trackId !== track.id) return;
+    track.url = '';
+    audio.pause();
     audio.dataset.trackId = '';
+    setPlaying(false);
     root.dataset.state = 'error';
-    setError('音频加载失败');
+    setError(`《${track.name}》音频加载失败，请点击播放重试`);
   });
 
   panelCover?.addEventListener('error', () => {

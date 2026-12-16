@@ -1,9 +1,21 @@
 import { parseNeteaseLyrics, type LyricLine } from '../netease';
-import { fetchLyrics, type Track } from './api';
+import type { Track } from './api';
 import { readStorage, writeStorage } from './storage';
 
-const LYRICS_CACHE_PREFIX = 'site-music:lyrics:v1:';
+const LYRICS_CACHE_PREFIX = 'site-music:lyrics:v2:';
 const LYRICS_TTL = 7 * 24 * 60 * 60 * 1000;
+
+const fetchLyrics = async (url: string): Promise<LyricLine[]> => {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(12_000),
+      credentials: 'omit',
+    });
+    return response.ok ? parseNeteaseLyrics(await response.text()) : [];
+  } catch {
+    return [];
+  }
+};
 
 export const createLyrics = (
   lyricsBox: HTMLElement | null,
@@ -80,35 +92,26 @@ export const createLyrics = (
   };
 
   const loadLyrics = async (track: Track) => {
-    if (!track.id || (lyricsLoaded && lyricsTrackId === track.id)) return;
-    if (!lyricsLoaded && lyricsRequestTrack === track.id) return;
-
-    const cacheKey = `${LYRICS_CACHE_PREFIX}${track.id}`;
-    const cached = readStorage<LyricLine[]>(cacheKey, LYRICS_TTL);
-    if (Array.isArray(cached)) {
-      lyrics = cached;
-      lyricsTrackId = track.id;
-      lyricsRequestTrack = '';
-      lyricsLoaded = true;
-      renderLyrics();
-      syncLyrics(audio.currentTime);
-      return;
-    }
+    if (!track.id || lyricsRequestTrack === track.id) return;
+    if (lyricsLoaded && lyricsTrackId === track.id && lyrics.length > 0) return;
 
     const token = ++lyricsToken;
     lyricsTrackId = track.id;
-    lyricsRequestTrack = track.id;
-    lyrics = [];
-    lyricsLoaded = false;
-    renderLyrics();
-
-    const payload = await fetchLyrics(apiBase, track.id);
-    if (token !== lyricsToken || lyricsTrackId !== track.id) return;
-
     lyricsRequestTrack = '';
-    lyrics = parseNeteaseLyrics(payload?.lrc?.lyric ?? '');
+    const cacheKey = `${LYRICS_CACHE_PREFIX}${apiBase}:${track.id}`;
+    const cached = readStorage<LyricLine[]>(cacheKey, LYRICS_TTL);
+    lyrics = Array.isArray(cached) ? cached : [];
+    if (!lyrics.length && track.lrc) {
+      lyricsRequestTrack = track.id;
+      lyricsLoaded = false;
+      renderLyrics();
+      const lines = await fetchLyrics(track.lrc);
+      if (token !== lyricsToken) return;
+      lyricsRequestTrack = '';
+      lyrics = lines;
+      if (lines.length) writeStorage(cacheKey, lines);
+    }
     lyricsLoaded = true;
-    writeStorage(cacheKey, lyrics);
     renderLyrics();
     syncLyrics(audio.currentTime);
   };

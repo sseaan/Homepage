@@ -298,7 +298,7 @@ pubDate: 2026-11-09
 tags:
   - '随笔'
 draft: false
-# 可选：文章音乐，需要配置 PUBLIC_NETEASE_API_BASE
+# 可选：文章音乐，默认使用站点的 MetingAPI，可通过 PUBLIC_METING_API 覆盖完整入口地址
 # music: https://music.163.com/song?id=...
 ---
 ```
